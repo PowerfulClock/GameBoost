@@ -444,7 +444,7 @@ namespace GameBoost
             GamingMode.RecoverFromCrash(Log);
             mon.Sample();
             timer = new Timer { Interval = 1500 }; timer.Tick += (s, e) => { if (deferredDone && !lowPower) RefreshData(); }; timer.Start();
-            FormClosing += (s, e) => { if (!reallyExit && !restartingForUpdate && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideToTray(); return; } if (tray != null) tray.Visible = false; MbFan.RestoreAll(); if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
+            FormClosing += (s, e) => { if (!reallyExit && !restartingForUpdate && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideToTray(); return; } if (tray != null) { tray.Visible = false; tray.Dispose(); } if (overlay != null) { try { overlay.Close(); } catch { } overlay = null; } if (memTest != null) memTest.Stop = true; MbFan.RestoreAll(); if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
             Shown += (s, e) =>
             {
                 Updater.CleanupOld(); LayoutPages(); ShowPage(0);
@@ -457,6 +457,7 @@ namespace GameBoost
             };
             Resize += (s, e) => { if (WindowState != FormWindowState.Minimized && !deferredDone) { quiet = false; DeferredInit(); } };
             InitTray();
+            FormClosed += (s, e) => { try { if (FpsTracker.Running) FpsTracker.Stop(); } catch { } Environment.Exit(0); }; // make sure no part of the old copy (e.g. an overlay) lingers
             Opacity = 0;
             Resize += (s, e) => SetLowPower(WindowState == FormWindowState.Minimized);
         }
@@ -813,6 +814,18 @@ namespace GameBoost
 
     static class Program
     {
+        static System.Threading.Mutex instanceMutex;
+        // After an update, make sure the previous GameBoost has fully exited (and its overlay with it)
+        static void KillOldCopies()
+        {
+            int me = Process.GetCurrentProcess().Id;
+            foreach (var p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))
+            {
+                if (p.Id == me) continue;
+                try { if (!p.WaitForExit(8000)) { p.Kill(); p.WaitForExit(3000); } } catch { }
+            }
+        }
+
         [STAThread]
         static void Main()
         {
@@ -827,14 +840,15 @@ namespace GameBoost
                 return;
             }
             bool startup = Environment.GetCommandLineArgs().Contains("--startup");
-            bool created; var mutex = new System.Threading.Mutex(true, "GameBoost_SingleInstance", out created);
+            if (Environment.GetCommandLineArgs().Contains("--updated")) KillOldCopies();
+            bool created; instanceMutex = new System.Threading.Mutex(true, "GameBoost_SingleInstance", out created);
             if (!created) { try { System.Threading.EventWaitHandle.OpenExisting("GameBoost_Show").Set(); } catch { } return; } // already running: bring it up
             if (startup)
             {
                 UpdateInfo su = null; var sth = new System.Threading.Thread(() => su = Updater.Check()) { IsBackground = true }; sth.Start(); sth.Join(10000);
                 if (su != null) { try { var f = Updater.Download(su, (a1, b1) => { }); Updater.InstallAndRestart(f); return; } catch { } }
                 var m0 = new MainForm { StartHidden = true, WindowState = FormWindowState.Minimized };
-                Application.Run(m0); GC.KeepAlive(mutex); return;
+                Application.Run(m0); return;
             }
             var splash = new Splash(); splash.Show();
             var sw = Stopwatch.StartNew();

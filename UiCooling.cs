@@ -269,6 +269,9 @@ namespace GameBoost
                     if (double.IsNaN(gt)) { readFails++; if (readFails < 3 && fanApplied >= 0) { want = fanApplied; msg = "Temperature read skipped, holding " + fanApplied + "%."; } else { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; } }
                     else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { readFails = 0; want = 100; if (lastWant != 100) Log("Fans to 100%: " + (thermalHit ? "confirmed GPU throttling" : "GPU at " + gt + " °C (guard " + ThermalLimits.Emergency(true) + " °C)")); msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
                     else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
+                    // Smooth: rise right away, but come down at most 4% per check so fans don't pulse up and down
+                    if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
+                    if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
                     lastWant = want;
                     if (want != fanApplied)
                     {

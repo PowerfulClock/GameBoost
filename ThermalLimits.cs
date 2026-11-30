@@ -49,15 +49,15 @@ namespace GameBoost
         public static int FullAt(int mode, bool gpu)
         {
             Load();
-            if (gpu) return GpuTarget - (mode == 1 ? 3 : mode == 2 ? 8 : 13);   // full speed before GPU Boost's thermal target
-            return CpuLimit - (mode == 1 ? 12 : mode == 2 ? 18 : 25);             // well before the CPU's limit
+            if (gpu) return GpuTarget - (mode == 1 ? 0 : mode == 2 ? 2 : 6);    // full speed by the GPU's thermal target (where real throttling starts)
+            return CpuLimit - (mode == 1 ? 8 : mode == 2 ? 14 : 20);            // well before the CPU's limit
         }
         // Any profile is forced to 100% at or above this
         public static int Emergency(bool gpu) { Load(); return gpu ? GpuTarget : CpuLimit - 8; }
 
         public static int[][] Curve(int mode, bool gpu)
         {
-            int f = FullAt(mode, gpu), span = mode == 3 ? 38 : 40, s = f - span;
+            int f = FullAt(mode, gpu), span = mode == 3 ? 40 : 45, s = f - span;
             double[] xs = { 0, .4, .65, .85, 1 };
             int[] ys = mode == 1 ? new[] { 30, 35, 50, 70, 100 } : mode == 2 ? new[] { 35, 45, 60, 78, 100 } : new[] { 45, 60, 75, 90, 100 };
             return xs.Select((x, i) => new[] { (int)Math.Round(s + x * span), ys[i] }).ToArray();

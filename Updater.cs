@@ -11,7 +11,7 @@ namespace GameBoost
 
     static class Updater
     {
-        public const string Current = "7.4";
+        public const string Current = "7.5";
         const string Api = "https://api.github.com/repos/PowerfulClock/GameBoost/contents/version.json";
         const string RawApi = "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/version.json";
         static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "update"); } }
@@ -74,7 +74,7 @@ namespace GameBoost
             string bat = Path.Combine(Dir, "apply_update.cmd");
             File.WriteAllText(bat,
                 "@echo off\r\n" +
-                ":wait\r\ntasklist /fi \"PID eq " + pid + "\" | find \"" + pid + "\" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n" +
+                "set n=0\r\n:wait\r\ntasklist /fi \"PID eq " + pid + "\" | find \"" + pid + "\" >nul || goto go\r\nset /a n+=1\r\nif %n% geq 15 (taskkill /PID " + pid + " /F >nul & timeout /t 1 /nobreak >nul & goto go)\r\ntimeout /t 1 /nobreak >nul\r\ngoto wait\r\n:go\r\n" +
                 "move /y \"" + exe + "\" \"" + exe + ".old\" >nul\r\n" +
                 "move /y \"" + newExe + "\" \"" + exe + "\" >nul || move /y \"" + exe + ".old\" \"" + exe + "\" >nul\r\n" +
                 "start \"\" \"" + exe + "\" --updated\r\n" +
