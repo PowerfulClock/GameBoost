@@ -11,7 +11,7 @@ namespace GameBoost
     class CurveEditor : Control
     {
         public int[][] Points = { new[] { 40, 30 }, new[] { 55, 45 }, new[] { 65, 60 }, new[] { 75, 80 }, new[] { 85, 100 } };
-        public int MinPct = 30, TMin = 20, TMax = 100, Limit = 90; public Color Col = Theme.Accent;
+        public int StopBelow = 0, MinPct = 30, TMin = 20, TMax = 100, Limit = 90; public Color Col = Theme.Accent;
         public double LiveTemp = double.NaN; public int LiveLevel = -1; public string TempLabel = "GPU temperature";
         public event EventHandler CurveChanged; public bool ReadOnly; public string Message;
         int drag = -1, hot = -1;
@@ -55,6 +55,7 @@ namespace GameBoost
             using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, r);
             // unsafe zones
             var minY = ToScreen(0, MinPct).Y; using (var b = new SolidBrush(Color.FromArgb(28, 255, 95, 95))) g.FillRectangle(b, r.X, minY, r.Width, r.Bottom - minY);
+            if (StopBelow > TMin) { var sx = ToScreen(StopBelow, 0).X; using (var b = new SolidBrush(Color.FromArgb(40, 120, 160, 255))) g.FillRectangle(b, r.X, r.Y, sx - r.X, r.Height); using (var f = Theme.F(7.5f, true)) using (var b = new SolidBrush(Theme.Dim)) g.DrawString("fans may stop", f, b, r.X + 6, r.Bottom - 18); }
             var limX = ToScreen(Limit, 0).X; if (limX < r.Right) using (var b = new SolidBrush(Color.FromArgb(32, Theme.Warn))) g.FillRectangle(b, limX, r.Y, r.Right - limX, r.Height);
             // grid notches
             using (var pen = new Pen(Theme.Line) { DashStyle = DashStyle.Dot }) using (var f = Theme.F(7.5f)) using (var b = new SolidBrush(Theme.Dim))

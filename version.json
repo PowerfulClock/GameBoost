@@ -1,8 +1,8 @@
 {
-  "version": "8.9",
+  "version": "9.0",
   "date": "2026-11-30",
-  "notes": "Case/CPU fans: you can now name each fan header (click its name, e.g. CPU fan, Front intake). Names are saved. Fan header 1 is marked as usually the CPU fan, and Identify explains how to find each one.",
-  "size": 3857408,
-  "sha256": "62c0cbb27c9d0a9203a9bd74678e555893b201657afa3a15ad16da609a171175",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.9.exe"
+  "notes": "New: GPU fan stop at idle (on by default). Below 50 \u00b0C the card's own idle mode is allowed to stop the fans (less wear, silent); GameBoost's curve takes over again at 55 \u00b0C. Toggle it on the Cooling page. The graph shades the zone where fans may stop.",
+  "size": 3859456,
+  "sha256": "28874513c8cdc6277fe3cf084e8d8a647e7cb8979b63b565f71d2f370834c045",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.0.exe"
 }
