@@ -415,8 +415,8 @@ namespace GameBoost
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
             side = new Sidebar { Dock = DockStyle.Left, Width = 214 };
-            string[] names = { "Dashboard", "My PC", "Health Check", "Overclocking", "Security", "Processes", "Performance", "Tips" };
-            string[] glyphs = { "\uE80F", "\uE977", "\uE95E", "\uEC4A", "\uEA18", "\uE9D9", "\uE945", "\uE82F" };
+            string[] names = { "Dashboard", "My PC", "Health Check", "Overclocking", "Security", "Processes", "Performance", "Cooling", "Tips" };
+            string[] glyphs = { "\uE80F", "\uE977", "\uE95E", "\uEC4A", "\uEA18", "\uE9D9", "\uE945", "\uE9CA", "\uE82F" };
             for (int i = 0; i < names.Length; i++)
             {
                 var n = new NavButton(names[i], glyphs[i]) { Location = new Point(14, 96 + i * 48) };
@@ -432,7 +432,7 @@ namespace GameBoost
             host.Controls.Add(hTitle); host.Controls.Add(hSub);
             toast = new Toast(); host.Controls.Add(toast);
 
-            pages.Add(BuildDashboard()); pages.Add(BuildSpecs()); pages.Add(BuildHealth()); pages.Add(BuildOc()); pages.Add(BuildSecurity()); pages.Add(BuildProcesses()); pages.Add(BuildToggles()); pages.Add(BuildTips()); pages.Add(BuildUpdate());
+            pages.Add(BuildDashboard()); pages.Add(BuildSpecs()); pages.Add(BuildHealth()); pages.Add(BuildOc()); pages.Add(BuildSecurity()); pages.Add(BuildProcesses()); pages.Add(BuildToggles()); pages.Add(BuildCooling()); pages.Add(BuildTips()); pages.Add(BuildUpdate());
             foreach (var p in pages) { p.Visible = false; host.Controls.Add(p); }
             host.Resize += (s, e) => LayoutPages();
 
@@ -444,7 +444,7 @@ namespace GameBoost
             GamingMode.RecoverFromCrash(Log);
             mon.Sample();
             timer = new Timer { Interval = 1500 }; timer.Tick += (s, e) => RefreshData(); timer.Start();
-            FormClosing += (s, e) => { if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
+            FormClosing += (s, e) => { if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
             Shown += (s, e) => { Updater.CleanupOld(); StartUpdateWatch(); LayoutPages(); ShowPage(0); RefreshData(); StartDetect(); Anim.Tween(0, 1, 350, v => Opacity = v); };
             Opacity = 0;
             Resize += (s, e) => SetLowPower(WindowState == FormWindowState.Minimized);
@@ -457,11 +457,11 @@ namespace GameBoost
             if (m.Msg == 0x0312 && m.WParam.ToInt32() == 77) { tOverlay.Checked = !tOverlay.Checked; ToggleOverlay(); if (lowPower) { lowPower = false; SetLowPower(true); } }
             base.WndProc(ref m);
         }
-        protected override void OnHandleDestroyed(EventArgs e) { UnregisterHotKey(Handle, 77); base.OnHandleDestroyed(e); }
+        protected override void OnHandleDestroyed(EventArgs e) { try { UnregisterHotKey(Handle, 77); } catch { } base.OnHandleDestroyed(e); }
         protected override void OnHandleCreated(EventArgs e)
         {
             base.OnHandleCreated(e);
-            RegisterHotKey(Handle, 77, 0x0002 | 0x0004 | 0x4000, 0x4F); // Ctrl+Shift+O
+            try { RegisterHotKey(Handle, 77, 0x0002 | 0x0004 | 0x4000, 0x4F); } catch { } // Ctrl+Shift+O
             try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); int cap = Theme.Bg.R | (Theme.Bg.G << 8) | (Theme.Bg.B << 16); DwmSetWindowAttribute(Handle, 35, ref cap, 4); } catch { }
         }
 
@@ -475,8 +475,8 @@ namespace GameBoost
         void ShowPage(int i)
         {
             if (i == current) return;
-            string[] titles = { "Dashboard", "My PC", "Health Check", "Overclocking", "Security", "Processes", "Performance", "Tips", "Update" };
-            string[] subs = { "Live system load and one-click Gaming Mode", "Your hardware and where it ranks", "Is your PC performing the way its specs say it should?", "What's safe to overclock on YOUR hardware, and how", "Antivirus status, Defender settings and exclusions", "Everything running right now and what it's using", "Independent switches that stay how you set them", "What actually helps FPS, beyond Windows", "A new version of GameBoost is ready" };
+            string[] titles = { "Dashboard", "My PC", "Health Check", "Overclocking", "Security", "Processes", "Performance", "Cooling", "Tips", "Update" };
+            string[] subs = { "Live system load and one-click Gaming Mode", "Your hardware and where it ranks", "Is your PC performing the way its specs say it should?", "What's safe to overclock on YOUR hardware, and how", "Antivirus status, Defender settings and exclusions", "Everything running right now and what it's using", "Independent switches that stay how you set them", "Temperatures and fan speed control", "What actually helps FPS, beyond Windows", "A new version of GameBoost is ready" };
             for (int n = 0; n < navs.Count; n++) { navs[n].Selected = n == i; navs[n].Invalidate(); }
             side.MoveTo(navs[i].Top);
             if (current >= 0) pages[current].Visible = false;

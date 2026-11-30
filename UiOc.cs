@@ -49,7 +49,7 @@ namespace GameBoost
 
         Label Wrap(string t, float size, Color c, bool bold = false, int indent = 0)
         {
-            var l = new Label { Text = t, Font = Theme.F(size, bold), ForeColor = c, AutoSize = true, BackColor = Color.Transparent };
+            var l = new Label { Text = t, Font = Theme.F(size, bold), ForeColor = c, AutoSize = true, BackColor = Color.Transparent, UseMnemonic = false };
             l.Left = 22 + indent; return l;
         }
 

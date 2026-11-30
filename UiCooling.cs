@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace GameBoost
+{
+    partial class MainForm
+    {
+        // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
+        int fanMode; int fanFixed = 60; int fanApplied = -2; System.Windows.Forms.Timer fanTimer; bool fanBusy;
+        FlowLayoutPanel coolFlow; StatCard cGpuT, cFanNow, cCpuT, cDiskT; Label fanStatus; List<PresetTile> fanTiles = new List<PresetTile>(); ModernSlider fanSlider;
+        static readonly int[][][] Curves = {
+            null,
+            new[] { new[] { 40, 30 }, new[] { 60, 35 }, new[] { 70, 50 }, new[] { 80, 70 }, new[] { 85, 100 } },   // quiet
+            new[] { new[] { 40, 35 }, new[] { 55, 45 }, new[] { 65, 60 }, new[] { 75, 75 }, new[] { 82, 100 } },   // balanced
+            new[] { new[] { 40, 45 }, new[] { 50, 60 }, new[] { 60, 75 }, new[] { 70, 90 }, new[] { 78, 100 } } }; // performance
+
+        static int CurveLevel(int[][] c, double t)
+        {
+            if (t <= c[0][0]) return c[0][1];
+            for (int i = 1; i < c.Length; i++) if (t <= c[i][0]) { double k = (t - c[i - 1][0]) / (c[i][0] - c[i - 1][0]); return (int)Math.Round(c[i - 1][1] + k * (c[i][1] - c[i - 1][1])); }
+            return 100;
+        }
+
+        Panel BuildCooling()
+        {
+            var page = NewPage(); coolFlow = VFlow(); page.Controls.Add(coolFlow);
+            // live temps row
+            var row = new Panel { Height = 124, BackColor = Theme.Bg, Margin = new Padding(0, 0, 0, 12) };
+            cGpuT = new StatCard("GPU core", Theme.Accent) { suffix = " °C", Override = "--" }; cFanNow = new StatCard("GPU fan", Theme.Blue) { Override = "--" };
+            cCpuT = new StatCard("CPU", Theme.Blue) { suffix = " °C", Override = "--" }; cDiskT = new StatCard("Hottest drive", Theme.Pink) { suffix = " °C", Override = "--" };
+            var cards = new[] { cGpuT, cFanNow, cCpuT, cDiskT }; row.Controls.AddRange(cards);
+            row.Resize += (s, e) => { int gap = 14, w = (row.Width - gap * 3) / 4; for (int i = 0; i < 4; i++) cards[i].Bounds = new Rectangle(i * (w + gap), 0, w, 120); };
+            coolFlow.Controls.Add(row);
+            coolFlow.Controls.Add(GpuFanCard());
+            coolFlow.Controls.Add(CaseFanCard());
+            fanTimer = new System.Windows.Forms.Timer { Interval = 2000 }; fanTimer.Tick += (s, e) => FanTick(); fanTimer.Start(); // keeps running when minimized
+            return page;
+        }
+
+        StackCard GpuFanCard()
+        {
+            var c = new StackCard { Glow = Theme.Blue, Margin = new Padding(0, 0, 0, 12) };
+            c.AddRow(Wrap("Graphics card fans", 12.5f, Theme.Fg, true), 0);
+            if (!NvFan.Init()) { c.AddRow(Wrap("Fan control isn't available: " + NvFan.Error + ". Temperatures above still update.", 9.5f, Theme.Warn), 10); return c; }
+            c.AddRow(Wrap("GameBoost adjusts the fan speed every 2 seconds from your GPU temperature. " + NvFan.Fans + " fan" + (NvFan.Fans == 1 ? "" : "s") + " detected. Curves only run while GameBoost is open (minimized is fine); closing the app hands control back to the card's automatic mode.", 9.5f, Theme.Dim), 8);
+            c.AddRow(Wrap("FAN PROFILE", 8f, Theme.Dim, true), 14);
+            var prow = new FlowLayoutPanel { Height = 122, BackColor = Theme.Card, WrapContents = false };
+            var defs = new[] {
+                new { N = "Auto", O = "Card's default curve", G = "Default", R = "STOCK", C = Theme.Dim },
+                new { N = "Quiet", O = "Low noise, warmer", G = "~70-80 °C", R = "QUIET", C = Theme.Blue },
+                new { N = "Balanced", O = "Noise vs temps", G = "~65-75 °C", R = "BALANCED", C = Theme.Accent },
+                new { N = "Performance", O = "Max cooling, louder", G = "~60-70 °C", R = "COOLEST", C = Theme.Warn },
+                new { N = "Fixed", O = "Constant speed below", G = fanFixed + "%", R = "MANUAL", C = Color.FromArgb(240, 205, 70) } };
+            fanTiles.Clear();
+            for (int i = 0; i < defs.Length; i++)
+            {
+                var d = defs[i]; var t = new PresetTile { Title = d.N, Offsets = d.O, Gain = d.G, Risk = d.R, Col = d.C, Margin = new Padding(0, 0, 8, 0) };
+                int k = i; t.Click += (o, e) => SetFanMode(k); fanTiles.Add(t); prow.Controls.Add(t);
+            }
+            prow.Resize += (o, e) => { int w = (prow.Width - 40) / 5; foreach (var t in fanTiles) t.Width = w; };
+            c.AddRow(prow, 6);
+            c.AddRow(Wrap("FIXED SPEED  (minimum 30% so the fans never stop under GameBoost's control)", 8f, Theme.Dim, true), 12);
+            fanSlider = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false }; fanSlider.SetInstant(fanFixed);
+            fanSlider.ValueChanged += (o, e) => { fanFixed = fanSlider.Value; fanTiles[4].Gain = fanFixed + "%"; fanTiles[4].Invalidate(); if (fanMode == 4) { fanApplied = -2; FanTick(); } };
+            c.AddRow(fanSlider, 4);
+            fanStatus = Wrap("Auto: the card controls its own fans.", 9.5f, Theme.Dim); c.AddRow(fanStatus, 12);
+            c.AddRow(Wrap("Safety: if the GPU gets within 5 °C of its limit, fans go to 100% whatever the profile. If GameBoost can't read the temperature, it hands control back to Auto.", 8.5f, Theme.Dim), 8);
+            SetFanMode(0, true);
+            return c;
+        }
+
+        StackCard CaseFanCard()
+        {
+            var c = new StackCard { Glow = Theme.Dim, Margin = new Padding(0, 0, 0, 12) };
+            c.AddRow(Wrap("CPU & case fans", 12.5f, Theme.Fg, true), 0);
+            c.AddRow(Wrap("These are run by a controller chip on your motherboard. Windows only lets apps reach it through a low-level kernel driver, the kind Windows' vulnerable-driver blocklist and anti-cheat (Vanguard, EAC, BattlEye) flag, so GameBoost doesn't control them. Safe ways to tune them:", 9.5f, Theme.Dim), 8);
+            var tips = new[] {
+                "BIOS (best): restart, press Del/F2, open Q-Fan / Smart Fan / Fan Xpert. Set CPU_FAN to a curve based on CPU temperature, case fans to 'Standard' or a custom curve.",
+                "Your motherboard's app: ASUS Armoury Crate, MSI Center, Gigabyte Control Center, ASRock Motherboard Utility.",
+                "FanControl by Rem0o: free, open-source, can link case fans to GPU temperature for gaming.",
+                "Good rule: front fans pull air in, rear/top fans push it out, and slightly more intake than exhaust keeps dust down." };
+            for (int i = 0; i < tips.Length; i++) c.AddRow(Wrap((i + 1) + ".   " + tips[i], 9.5f, Theme.Fg, false, 4), 6);
+            var row = new FlowLayoutPanel { Height = 44, BackColor = Theme.Card, WrapContents = false };
+            var b = new ModernButton("FanControl (open-source)", 230, false, "") { Margin = new Padding(0, 4, 10, 0) };
+            b.Click += (o, e) => { try { Process.Start("https://getfancontrol.com/"); } catch { } };
+            row.Controls.Add(b); c.AddRow(row, 14);
+            return c;
+        }
+
+        void SetFanMode(int m, bool silent = false)
+        {
+            if (m != 0 && !NvFan.Init()) return;
+            fanMode = m; fanApplied = -2;
+            for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == m);
+            if (m == 0) { NvFan.Set(-1); fanApplied = -1; if (fanStatus != null) { fanStatus.Text = "Auto: the card controls its own fans."; fanStatus.ForeColor = Theme.Dim; } }
+            if (!silent) Notify("Fan profile: " + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed " + fanFixed + "%" }[m], Theme.Blue);
+            FanTick();
+        }
+
+        void FanTick()
+        {
+            if (fanBusy) return; fanBusy = true;
+            new Thread(() =>
+            {
+                var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
+                double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
+                if (fanMode != 0)
+                {
+                    int lim = hw != null ? hw.GpuTempLimit : 88; int want;
+                    if (double.IsNaN(gt)) { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; }
+                    else if (gt >= lim - 5) { want = 100; msg = "Emergency: " + gt + " °C, fans forced to 100%."; mc = Color.FromArgb(255, 95, 95); }
+                    else want = fanMode == 4 ? fanFixed : CurveLevel(Curves[fanMode], gt);
+                    if (want != fanApplied)
+                    {
+                        bool ok = NvFan.Set(want);
+                        if (ok) fanApplied = want; else { msg = "The driver rejected the fan change. Some cards lock fan control; back on Auto."; mc = Theme.Warn; NvFan.Set(-1); fanApplied = -1; fanMode = 0; }
+                    }
+                    if (msg == null) { msg = "Target " + fanApplied + "% at " + gt + " °C" + (double.IsNaN(fs) ? "" : "   ·   fans reporting " + fs + "%" + (Math.Abs(fs - fanApplied) > 15 ? " (spinning up)" : "  ✔")); mc = Theme.Accent; }
+                }
+                double cpu = ThermalZone.MaxC();
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        fanBusy = false;
+                        if (lowPower || cGpuT == null) { if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0); return; }
+                        int glim = hw != null ? hw.GpuTempLimit : 90;
+                        if (double.IsNaN(gt)) { cGpuT.Override = "N/A"; cGpuT.Set(0, "Not reported"); } else { cGpuT.Override = null; cGpuT.Col = TempCol(gt, glim - 10, glim - 3); cGpuT.Set((float)gt, "Limit " + glim + " °C"); }
+                        if (double.IsNaN(fs)) { cFanNow.Override = "N/A"; cFanNow.Set(0, "Not reported"); } else { cFanNow.Override = null; cFanNow.Set((float)fs, fanMode == 0 ? "Auto" : "GameBoost profile"); }
+                        if (double.IsNaN(cpu)) { cCpuT.Override = "N/A"; cCpuT.Set(0, "Not reported by Windows"); } else { cCpuT.Override = null; cCpuT.Set((float)cpu, "Board sensor"); }
+                        if (diskTemps.Count == 0) { cDiskT.Override = "N/A"; cDiskT.Set(0, "Not reported"); } else { double t = diskTemps.Max(x => x[0]); cDiskT.Override = null; cDiskT.Col = TempCol(t, 60, 70); cDiskT.Set((float)t, t >= 70 ? "Hot" : "Normal"); }
+                        if (msg != null && fanStatus != null) { fanStatus.Text = msg; fanStatus.ForeColor = mc; }
+                        if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0);
+                    }));
+                }
+                catch { fanBusy = false; }
+            }) { IsBackground = true }.Start();
+        }
+    }
+}
