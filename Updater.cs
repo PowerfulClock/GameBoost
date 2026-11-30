@@ -11,7 +11,7 @@ namespace GameBoost
 
     static class Updater
     {
-        public const string Current = "7.6";
+        public const string Current = "7.7";
         const string Api = "https://api.github.com/repos/PowerfulClock/GameBoost/contents/version.json";
         const string RawApi = "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/version.json";
         static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "update"); } }
@@ -68,17 +68,46 @@ namespace GameBoost
         }
 
         // Swaps the exe after this process exits, then relaunches
-        public static void InstallAndRestart(string newExe)
+        // Loop guard: never try to install the same version more than twice within 30 minutes
+        public static bool Allowed(UpdateInfo u)
         {
+            var p = (Settings.Get("updAttempt", "") ?? "").Split('|');
+            if (p.Length == 3 && p[0] == u.Ver.ToString())
+            {
+                long t; int n; long.TryParse(p[1], out t); int.TryParse(p[2], out n);
+                if ((DateTime.UtcNow - new DateTime(t, DateTimeKind.Utc)).TotalMinutes < 30 && n >= 2) return false;
+            }
+            return true;
+        }
+        static void Record(UpdateInfo u)
+        {
+            var p = (Settings.Get("updAttempt", "") ?? "").Split('|'); int n = 0;
+            if (p.Length == 3 && p[0] == u.Ver.ToString()) { long t; long.TryParse(p[1], out t); if ((DateTime.UtcNow - new DateTime(t, DateTimeKind.Utc)).TotalMinutes < 30) int.TryParse(p[2], out n); }
+            Settings.Set("updAttempt", u.Ver + "|" + DateTime.UtcNow.Ticks + "|" + (n + 1));
+        }
+        public static string LastError { get { try { var f = Path.Combine(Dir, "update.log"); return File.Exists(f) ? File.ReadAllText(f).Trim() : ""; } catch { return ""; } } }
+
+        // Swaps the exe after this process exits (retrying while Windows/antivirus holds the file), then relaunches
+        public static void InstallAndRestart(string newExe, UpdateInfo u = null)
+        {
+            if (u != null) Record(u);
             string exe = Process.GetCurrentProcess().MainModule.FileName; int pid = Process.GetCurrentProcess().Id;
-            string bat = Path.Combine(Dir, "apply_update.cmd");
+            // Any other running GameBoost (e.g. the tray copy) locks the exe, so close them first
+            foreach (var p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName))
+                if (p.Id != pid) { try { p.Kill(); p.WaitForExit(5000); } catch { } }
+            string bat = Path.Combine(Dir, "apply_update.cmd"), log = Path.Combine(Dir, "update.log");
+            try { File.Delete(log); } catch { }
             File.WriteAllText(bat,
-                "@echo off\r\n" +
-                "set n=0\r\n:wait\r\ntasklist /fi \"PID eq " + pid + "\" | find \"" + pid + "\" >nul || goto go\r\nset /a n+=1\r\nif %n% geq 15 (taskkill /PID " + pid + " /F >nul & timeout /t 1 /nobreak >nul & goto go)\r\ntimeout /t 1 /nobreak >nul\r\ngoto wait\r\n:go\r\n" +
-                "move /y \"" + exe + "\" \"" + exe + ".old\" >nul\r\n" +
-                "move /y \"" + newExe + "\" \"" + exe + "\" >nul || move /y \"" + exe + ".old\" \"" + exe + "\" >nul\r\n" +
-                "start \"\" \"" + exe + "\" --updated\r\n" +
-                "del \"%~f0\"\r\n");
+                "@echo off\r\nset n=0\r\n" +
+                "taskkill /F /IM \"" + Path.GetFileName(exe) + "\" /FI \"PID ne " + pid + "\" >nul 2>&1\r\n" +
+                ":wait\r\ntasklist /fi \"PID eq " + pid + "\" | find \"" + pid + "\" >nul || goto swap\r\nset /a n+=1\r\nif %n% geq 20 (taskkill /PID " + pid + " /F >nul & timeout /t 2 /nobreak >nul & goto swap)\r\ntimeout /t 1 /nobreak >nul\r\ngoto wait\r\n" +
+                ":swap\r\nset m=0\r\n:tryswap\r\n" +
+                "copy /y \"" + newExe + "\" \"" + exe + "\" >nul 2>&1 && goto ok\r\n" +
+                "set /a m+=1\r\nif %m% geq 15 goto fail\r\ntimeout /t 2 /nobreak >nul\r\ngoto tryswap\r\n" +
+                ":fail\r\necho Could not replace GameBoost.exe (file in use or blocked by antivirus). > \"" + log + "\"\r\n" +
+                "start \"\" \"" + exe + "\" --update-failed\r\ngoto end\r\n" +
+                ":ok\r\ndel \"" + newExe + "\" >nul 2>&1\r\nstart \"\" \"" + exe + "\" --updated\r\n" +
+                ":end\r\ndel \"%~f0\"\r\n");
             Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + bat + "\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
         }
 

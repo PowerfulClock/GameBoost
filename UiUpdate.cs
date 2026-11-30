@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Drawing;
 using System.Threading;
@@ -42,7 +43,9 @@ namespace GameBoost
                 int x = navUpd.Left; navUpd.Left = -200; Anim.Tween(-200, x, 450, v => navUpd.Left = (int)v);
             }
             FillUpdate();
-            Notify("Update available: v" + upd.Ver + ". Open the Update tab to install", Theme.Accent);
+            if (Environment.GetCommandLineArgs().Contains("--update-failed") || !Updater.Allowed(upd))
+                Notify("Last update couldn't replace GameBoost.exe" + (Updater.LastError.Length > 0 ? ": " + Updater.LastError : "") + " Try Update now again, or move GameBoost to a folder like Documents.", Theme.Warn);
+            else Notify("Update available: v" + upd.Ver + ". Open the Update tab to install", Theme.Accent);
         }
 
         void FillUpdate()
@@ -80,7 +83,7 @@ namespace GameBoost
                             {
                                 n--; if (n > 0) { status.Text = "✔ Update downloaded and verified. Restarting in " + n + "..."; return; }
                                 t.Stop();
-                                try { Updater.InstallAndRestart(file); restartingForUpdate = true; Close(); }
+                                try { Updater.InstallAndRestart(file, u); restartingForUpdate = true; Close(); }
                                 catch (Exception ex) { status.Text = "Couldn't install: " + ex.Message; status.ForeColor = Theme.Warn; updating = false; btn.Enabled = true; btn.Text = "Try again"; }
                             };
                             t.Start();

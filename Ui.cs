@@ -840,13 +840,13 @@ namespace GameBoost
                 return;
             }
             bool startup = Environment.GetCommandLineArgs().Contains("--startup");
-            if (Environment.GetCommandLineArgs().Contains("--updated")) KillOldCopies();
+            if (Environment.GetCommandLineArgs().Contains("--updated") || Environment.GetCommandLineArgs().Contains("--update-failed")) KillOldCopies();
             bool created; instanceMutex = new System.Threading.Mutex(true, "GameBoost_SingleInstance", out created);
             if (!created) { try { System.Threading.EventWaitHandle.OpenExisting("GameBoost_Show").Set(); } catch { } return; } // already running: bring it up
             if (startup)
             {
                 UpdateInfo su = null; var sth = new System.Threading.Thread(() => su = Updater.Check()) { IsBackground = true }; sth.Start(); sth.Join(10000);
-                if (su != null) { try { var f = Updater.Download(su, (a1, b1) => { }); Updater.InstallAndRestart(f); return; } catch { } }
+                if (su != null && Updater.Allowed(su)) { try { var f = Updater.Download(su, (a1, b1) => { }); Updater.InstallAndRestart(f, su); return; } catch { } }
                 var m0 = new MainForm { StartHidden = true, WindowState = FormWindowState.Minimized };
                 Application.Run(m0); return;
             }
@@ -862,7 +862,7 @@ namespace GameBoost
                 splash.Step("Checking for updates...", .1f); pump(100);
                 UpdateInfo u = null; var th = new System.Threading.Thread(() => u = Updater.Check()) { IsBackground = true }; th.Start();
                 var sw0 = Stopwatch.StartNew(); while (th.IsAlive && sw0.ElapsedMilliseconds < 8000) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
-                if (u != null)
+                if (u != null && Updater.Allowed(u) && !Environment.GetCommandLineArgs().Contains("--update-failed"))
                 {
                     string file = null; string err = null; float prog = 0;
                     var dl = new System.Threading.Thread(() => { try { file = Updater.Download(u, (f, g) => prog = f); } catch (Exception ex) { err = ex.Message; } }) { IsBackground = true }; dl.Start();
@@ -870,7 +870,7 @@ namespace GameBoost
                     if (file != null)
                     {
                         splash.Step("Restarting on v" + u.Ver + "...", 1f); pump(600);
-                        try { Updater.InstallAndRestart(file); return; } catch { }
+                        try { Updater.InstallAndRestart(file, u); return; } catch { }
                     }
                 }
             }
