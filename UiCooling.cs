@@ -38,7 +38,7 @@ namespace GameBoost
             coolFlow.Controls.Add(row);
             coolFlow.Controls.Add(CpuSensorCard());
             coolFlow.Controls.Add(GpuFanCard());
-            coolFlow.Controls.Add(CaseFanCard());
+            coolFlow.Controls.Add(MbFanCard());
             fanTimer = new System.Windows.Forms.Timer { Interval = 2000 }; fanTimer.Tick += (s, e) => FanTick(); fanTimer.Start(); // keeps running when minimized
             return page;
         }
@@ -97,7 +97,7 @@ namespace GameBoost
             };
             sw.Toggled += (o, e) =>
             {
-                if (!sw.Checked) { Settings.Set("cpuDriver", 0); CpuTemp.Reset(); upd(); Notify("Accurate CPU temperature off", Theme.Dim); return; }
+                if (!sw.Checked) { Settings.Set("cpuDriver", 0); mbReady = false; MbFan.Reset(); CpuTemp.Reset(); upd(); RebuildMbCard(); Notify("Accurate CPU temperature off", Theme.Dim); return; }
                 if (!CpuTemp.Installed)
                 {
                     var r = MessageBox.Show(this, "This installs PawnIO, a signed kernel driver, so GameBoost can read your CPU's temperature sensor.\n\n\u2022 Read-only: GameBoost only reads the temperature\n\u2022 Some anti-cheat (notably FACEIT) blocks games while PawnIO is installed\n\u2022 You can uninstall it anytime from Settings > Apps\n\nPawnIO's own installer will open next. Continue?", "GameBoost: install PawnIO", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
@@ -105,12 +105,78 @@ namespace GameBoost
                     Cursor = Cursors.WaitCursor; string err = CpuTemp.Install(); Cursor = Cursors.Default;
                     if (err != null) { sw.SetInstant(false); Notify("PawnIO wasn't installed: " + err, Theme.Warn); upd(); return; }
                 }
-                Settings.Set("cpuDriver", 1); CpuTemp.Reset(); upd();
+                Settings.Set("cpuDriver", 1); CpuTemp.Reset(); upd(); RebuildMbCard();
                 if (!double.IsNaN(CpuTemp.Read())) Notify("Accurate CPU temperature on", Theme.Accent);
                 else Notify("PawnIO installed, but the reading failed: " + CpuTemp.Error, Theme.Warn);
             };
             upd();
             return c;
+        }
+
+        // ---- Motherboard (CPU / case) fans ----
+        List<MbChannel> mbCh = new List<MbChannel>(); int[] mbMode = new int[0], mbFix = new int[0], mbSrc = new int[0];
+        List<Label> mbLive = new List<Label>(); StackCard mbCard; bool mbReady;
+        bool MbActive { get { return mbReady && mbMode.Any(m => m != 0); } }
+
+        StackCard MbFanCard()
+        {
+            var c = new StackCard { Glow = Theme.Pink, Margin = new Padding(0, 0, 0, 12) }; mbCard = c;
+            c.AddRow(Wrap("CPU & case fans", 12.5f, Theme.Fg, true), 0);
+            if (!MbFan.Init())
+            {
+                c.AddRow(Wrap(CpuTemp.Enabled && CpuTemp.Installed ? "Fan control isn't available: " + MbFan.Error + ". Set fan curves in your BIOS instead (Q-Fan / Smart Fan)." : "Uses the same PawnIO driver as Accurate CPU temperature. Turn that on above and your motherboard's fans appear here.", 9.5f, Theme.Dim), 8);
+                return c;
+            }
+            mbCh = MbFan.Read(); int n = mbCh.Count; mbMode = new int[n]; mbFix = new int[n]; mbSrc = new int[n]; mbLive.Clear();
+            c.AddRow(Wrap("Controller: " + MbFan.ChipNames + "   ·   " + n + " fan headers. Header numbers follow the chip, not the labels on your board; use Identify (spins that fan to 100% for 5 s) to find which is which. Profiles run while GameBoost is open; closing it hands every fan back to the BIOS.", 9.5f, Theme.Dim), 8);
+            c.AddRow(Wrap("Safety: under GameBoost's control fans never go below 30%. If the CPU or GPU gets within 3 °C of its limit, every fan goes to 100%. If a temperature can't be read, that fan goes back to BIOS control.", 8.5f, Theme.Dim), 6);
+            string[] modes = { "Auto (BIOS)", "Quiet", "Balanced", "Performance", "Fixed speed" };
+            for (int i = 0; i < n; i++)
+            {
+                int k = i;
+                mbMode[i] = Math.Max(0, Math.Min(4, Settings.GetInt("mb" + i + "mode", 0))); mbFix[i] = Math.Max(30, Math.Min(100, Settings.GetInt("mb" + i + "fix", 60))); mbSrc[i] = Settings.GetInt("mb" + i + "src", 0) == 1 ? 1 : 0;
+                var row = new Panel { Height = 96, BackColor = Theme.Card2 };
+                var name = new Label { Text = mbCh[i].Name, Font = Theme.F(10.5f, true), ForeColor = Theme.Fg, AutoSize = true, Location = new Point(14, 10), BackColor = Theme.Card2 };
+                var live = new Label { Text = "", Font = Theme.F(9.5f), ForeColor = Theme.Dim, AutoSize = true, Location = new Point(14, 36), BackColor = Theme.Card2 }; mbLive.Add(live);
+                var cm = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Fg, Font = Theme.F(9.5f), Width = 140 };
+                cm.Items.AddRange(modes); cm.SelectedIndex = mbMode[i];
+                var cs = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Fg, Font = Theme.F(9.5f), Width = 130 };
+                cs.Items.AddRange(new object[] { "Follow CPU temp", "Follow GPU temp" }); cs.SelectedIndex = mbSrc[i];
+                var sl = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false, Width = 200 }; sl.SetInstant(mbFix[i]);
+                var id = new ModernButton("Identify", 100) { Height = 32 };
+                row.Controls.AddRange(new Control[] { name, live, cm, cs, sl, id });
+                Action vis = () => { cs.Visible = mbMode[k] >= 1 && mbMode[k] <= 3; sl.Visible = mbMode[k] == 4; };
+                row.Resize += (o, e) => { id.Location = new Point(row.Width - 112, 10); cm.Location = new Point(row.Width - 262, 14); cs.Location = new Point(row.Width - 262, 52); sl.Location = new Point(row.Width - 322, 48); };
+                cm.SelectedIndexChanged += (o, e) => { mbMode[k] = cm.SelectedIndex; Settings.Set("mb" + k + "mode", mbMode[k]); vis(); if (mbMode[k] == 0) MbFan.Set(mbCh[k], -1); FanTick(); };
+                cs.SelectedIndexChanged += (o, e) => { mbSrc[k] = cs.SelectedIndex; Settings.Set("mb" + k + "src", mbSrc[k]); FanTick(); };
+                sl.ValueChanged += (o, e) => { mbFix[k] = sl.Value; Settings.Set("mb" + k + "fix", mbFix[k]); FanTick(); };
+                id.Click += (o, e) =>
+                {
+                    int prev = mbMode[k]; int prevFix = mbFix[k]; mbMode[k] = 4; mbFix[k] = 100; FanTick(); Notify(mbCh[k].Name + " spinning to 100% for 5 seconds. Listen or look for it", Theme.Pink);
+                    Anim.Delay(5000, () => { mbMode[k] = prev; mbFix[k] = prevFix; if (prev == 0) MbFan.Set(mbCh[k], -1); FanTick(); });
+                };
+                vis(); c.AddRow(row, 8);
+            }
+            c.Resize += (o, e) => { foreach (var r in c.Rows.OfType<Panel>()) { r.Left = 22; r.Width = c.Width - 44; } };
+            mbReady = true;
+            return c;
+        }
+
+        void RebuildMbCard()
+        {
+            if (mbCard == null) return; int idx = coolFlow.Controls.IndexOf(mbCard); mbReady = false; MbFan.Reset();
+            var old = mbCard; var nc = MbFanCard(); coolFlow.Controls.Add(nc); coolFlow.Controls.SetChildIndex(nc, idx); coolFlow.Controls.Remove(old); old.Dispose();
+            nc.Width = coolFlow.ClientSize.Width - 22; nc.Relayout();
+        }
+
+        int MbLevel(int i, double cpuT, double gpuT, int cpuLim, int gpuLim)
+        {
+            int m = mbMode[i]; if (m == 0) return -1;
+            if ((!double.IsNaN(cpuT) && cpuT >= cpuLim - 3) || (!double.IsNaN(gpuT) && gpuT >= gpuLim - 3)) return 100;
+            if (m == 4) return Math.Max(30, mbFix[i]);
+            double t = mbSrc[i] == 1 ? gpuT : cpuT; if (double.IsNaN(t)) return -1;
+            if (mbSrc[i] == 0) t -= 10; // CPUs run ~10 °C hotter than GPUs for the same cooling need
+            return Math.Max(30, CurveLevel(Curves[m], t));
         }
 
         StackCard CaseFanCard()
@@ -143,7 +209,7 @@ namespace GameBoost
 
         void FanTick()
         {
-            if (fanBusy || (fanMode == 0 && (lowPower || !deferredDone))) return; fanBusy = true;
+            if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true;
             new Thread(() =>
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
@@ -162,6 +228,13 @@ namespace GameBoost
                     if (msg == null) { msg = "Target " + fanApplied + "% at " + gt + " °C" + (double.IsNaN(fs) ? "" : "   ·   fans reporting " + fs + "%" + (Math.Abs(fs - fanApplied) > 15 ? " (spinning up)" : "  ✔")); mc = Theme.Accent; }
                 }
                 double cpu = ThermalZone.CpuC();
+                List<MbChannel> mbNow = null; var mbTxt = new List<string>();
+                if (mbReady)
+                {
+                    int cl = hw != null ? hw.CpuTempLimit : 95, gl = hw != null ? hw.GpuTempLimit : 88;
+                    for (int i = 0; i < mbCh.Count && i < mbMode.Length; i++) { int lv = MbLevel(i, cpu, gt, cl, gl); MbFan.Set(mbCh[i], lv); }
+                    if (!lowPower) { mbNow = MbFan.Read(); foreach (var ch in mbNow) mbTxt.Add((ch.Rpm.HasValue ? ch.Rpm.Value.ToString("0") + " RPM" : "no RPM sensor") + "   ·   " + (ch.Percent.HasValue ? ch.Percent.Value.ToString("0") + "%" : "-")); }
+                }
                 try
                 {
                     BeginInvoke((Action)(() =>
@@ -175,6 +248,7 @@ namespace GameBoost
                         if (diskTemps.Count == 0) { cDiskT.Override = "N/A"; cDiskT.Set(0, "Not reported"); } else { double t = diskTemps.Max(x => x[0]); cDiskT.Override = null; cDiskT.Col = TempCol(t, 60, 70); cDiskT.Set((float)t, t >= 70 ? "Hot" : "Normal"); }
                         if (msg != null && fanStatus != null) { fanStatus.Text = msg; fanStatus.ForeColor = mc; }
                         if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0);
+                        for (int i = 0; i < mbTxt.Count && i < mbLive.Count; i++) { mbLive[i].Text = mbTxt[i] + (mbMode[i] == 0 ? "   ·   BIOS control" : "   ·   GameBoost " + new[] { "", "Quiet", "Balanced", "Performance", "Fixed" }[mbMode[i]]); mbLive[i].ForeColor = mbMode[i] == 0 ? Theme.Dim : Theme.Accent; }
                     }));
                 }
                 catch { fanBusy = false; }

@@ -1,8 +1,8 @@
 {
-  "version": "6.5",
+  "version": "6.6",
   "date": "2026-11-30",
-  "notes": "Accurate CPU temperature: turn it on in Cooling > Accurate CPU temperature. GameBoost installs the signed PawnIO driver (same one LibreHardwareMonitor and FanControl use) and reads the CPU's own sensor directly - Intel and AMD Ryzen. Shows on the Dashboard, Cooling page, overlay and Health Check. Read-only; note FACEIT anti-cheat blocks PawnIO.",
-  "size": 3622400,
-  "sha256": "95a7aed3d2b224c8539438f1040aa35809563a4bf384c59aca244934377e18e5",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.5.exe"
+  "notes": "CPU and case fan control: with Accurate CPU temperature on (PawnIO), the Cooling page lists your motherboard's fan headers with live RPM. Each fan can be Auto (BIOS), Quiet, Balanced, Performance (following CPU or GPU temperature) or a fixed speed, with an Identify button. Safety: 30% minimum, 100% if CPU/GPU near its limit, back to BIOS control when GameBoost closes. Uses LibreHardwareMonitor's chip drivers (Nuvoton, ITE, Fintek, Winbond).",
+  "size": 3795456,
+  "sha256": "1938a6b986f43daf12ad87a543ae9e073e73d1bc6ec8a9e290d7983a09829af4",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.6.exe"
 }
