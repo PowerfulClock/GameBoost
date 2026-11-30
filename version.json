@@ -3,6 +3,6 @@
   "date": "2026-11-30",
   "notes": "Fix: GPU fans no longer ramp from the hot spot/VRAM sensors (that extra boost was pushing fans to 100%). Fans follow only your selected curve again. Hot spot/VRAM readings are now sanity-checked against the core temperature and shown for information only. The Cooling page Activity log records the raw GPU sensor values once for diagnosis.",
   "size": 3849728,
-  "sha256": "cd0a0355e335321b2206596323e29c4a26635f9b772c7579352a5c53f73c76ac",
+  "sha256": "61bfa72c2226c46874b004bb0fd9eee7b775f598ea075d8862637eac5e381698",
   "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.1.exe"
 }
