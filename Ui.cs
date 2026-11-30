@@ -445,7 +445,7 @@ namespace GameBoost
             mon.Sample();
             timer = new Timer { Interval = 1500 }; timer.Tick += (s, e) => RefreshData(); timer.Start();
             FormClosing += (s, e) => { if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
-            Shown += (s, e) => { Updater.CleanupOld(); StartUpdateWatch(); LayoutPages(); ShowPage(0); RefreshData(); StartDetect(); Anim.Tween(0, 1, 350, v => Opacity = v); };
+            Shown += (s, e) => { Updater.CleanupOld(); StartUpdateWatch(); RestoreSettings(); LayoutPages(); ShowPage(0); RefreshData(); StartDetect(); Anim.Tween(0, 1, 350, v => Opacity = v); };
             Opacity = 0;
             Resize += (s, e) => SetLowPower(WindowState == FormWindowState.Minimized);
         }
@@ -734,6 +734,7 @@ namespace GameBoost
                 Notify("Performance overlay on (Ctrl+Shift+O to toggle)");
             }
             else if (!tOverlay.Checked && overlay != null) { overlay.Close(); overlay = null; FpsTracker.Stop(); Notify("Performance overlay off", Theme.Dim); }
+            Settings.Set("overlay", overlay != null ? 1 : 0);
         }
 
         void FreeRam()
@@ -802,7 +803,7 @@ namespace GameBoost
             // Require administrator: relaunch elevated if needed
             if (!new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
             {
-                try { Process.Start(new ProcessStartInfo(Application.ExecutablePath) { Verb = "runas", UseShellExecute = true }); }
+                try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, string.Join(" ", Environment.GetCommandLineArgs().Skip(1))) { Verb = "runas", UseShellExecute = true }); }
                 catch { MessageBox.Show("GameBoost needs administrator access to manage performance, GPU and security settings.\n\nRight-click GameBoost.exe and choose 'Run as administrator', or click Yes when Windows asks.", "GameBoost", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                 return;
             }
@@ -833,7 +834,7 @@ namespace GameBoost
             }
             splash.Step("Reading system counters...", .3f); pump(250);
             splash.Step("Loading GPU monitor...", .55f); pump(100);
-            var main = new MainForm();
+            var main = new MainForm(); main.StartHidden = Environment.GetCommandLineArgs().Contains("--startup");
             splash.Step("Checking performance settings...", .85f); pump(300);
             splash.Step("Ready", 1f); pump(350);
             bool closed = false;

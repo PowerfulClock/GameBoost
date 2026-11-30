@@ -238,6 +238,7 @@ namespace GameBoost
                 }
                 if (sPow != null && perr == null && Math.Abs(np - op) >= 1) { powerChanged = Math.Abs(np - pl[1]) >= 1; powerDefault = pl[1]; }
                 stableCore = oc; stableMem = om; gCore = nc; gMem = nm; gAppliedAt = DateTime.Now;
+                Settings.Set("ocCore", gCore); Settings.Set("ocMem", gMem); if (sPow != null && perr == null) Settings.Set("ocPower", (int)np);
                 status.Text = "\u2714 Driver confirms: core +" + gCore + " MHz, memory +" + gMem + " MHz are active. Test it while gaming."; status.ForeColor = Theme.Accent; c.Relayout();
                 Log("GPU OC applied: " + what); SaveOcHistory("applied " + what);
                 Notify("GPU overclock applied. Now test it in a game", Theme.Accent);
@@ -247,7 +248,7 @@ namespace GameBoost
             {
                 NvOc.SetDelta(NvOc.DOM_CORE, 0); if (sMem != null) NvOc.SetDelta(NvOc.DOM_MEM, 0);
                 if (sPow != null) { NvOc.SetPower(pl[1]); powerChanged = false; }
-                gCore = gMem = 0; sCore.Value = 0; if (sMem != null) sMem.Value = 0; if (sPow != null) sPow.Value = (int)pl[1];
+                gCore = gMem = 0; Settings.Set("ocCore", 0); Settings.Set("ocMem", 0); Settings.Set("ocPower", 0); sCore.Value = 0; if (sMem != null) sMem.Value = 0; if (sPow != null) sPow.Value = (int)pl[1];
                 status.Text = "Running at stock clocks."; status.ForeColor = Theme.Dim; c.Relayout();
                 Notify("GPU reset to stock", Theme.Dim); SaveOcHistory("reset to stock");
             };
@@ -267,7 +268,7 @@ namespace GameBoost
                     {
                         string bad = "core +" + gCore + ", memory +" + gMem;
                         NvOc.SetDelta(NvOc.DOM_CORE, stableCore * 1000); NvOc.SetDelta(NvOc.DOM_MEM, stableMem * 1000);
-                        gCore = stableCore; gMem = stableMem; gAppliedAt = DateTime.Now;
+                        gCore = stableCore; gMem = stableMem; gAppliedAt = DateTime.Now; Settings.Set("ocCore", gCore); Settings.Set("ocMem", gMem);
                         SaveOcHistory("UNSTABLE (driver crash) at " + bad + ", reverted");
                         Notify("Driver crash detected at " + bad + ". Reverted to the last stable settings", Color.FromArgb(255, 95, 95));
                         FillOc();

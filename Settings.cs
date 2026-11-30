@@ -1,0 +1,59 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Windows.Forms;
+
+namespace GameBoost
+{
+    // Simple key=value settings in %LocalAppData%\GameBoost\settings.ini
+    static class Settings
+    {
+        static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "settings.ini"); } }
+        static Dictionary<string, string> d;
+        static void Load()
+        {
+            if (d != null) return; d = new Dictionary<string, string>();
+            try { foreach (var l in File.ReadAllLines(FilePath)) { int i = l.IndexOf('='); if (i > 0) d[l.Substring(0, i)] = l.Substring(i + 1); } } catch { }
+        }
+        public static string Get(string k, string def = null) { Load(); string v; return d.TryGetValue(k, out v) ? v : def; }
+        public static int GetInt(string k, int def) { int v; return int.TryParse(Get(k), out v) ? v : def; }
+        public static void Set(string k, object v)
+        {
+            Load(); d[k] = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+            try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); File.WriteAllLines(FilePath, d.Select(x => x.Key + "=" + x.Value)); } catch { }
+        }
+    }
+
+    // Starts GameBoost at sign-in with admin rights (no UAC prompt) via Task Scheduler
+    static class AutoStart
+    {
+        const string Task = "GameBoost";
+        static int Run(string args, out string output)
+        {
+            output = "";
+            try
+            {
+                var psi = new ProcessStartInfo("schtasks.exe", args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+                using (var p = Process.Start(psi)) { output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit(10000); return p.ExitCode; }
+            }
+            catch (Exception ex) { output = ex.Message; return -1; }
+        }
+        public static bool IsOn() { string o; return Run("/Query /TN " + Task + " /XML", out o) == 0 && o.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) >= 0; }
+        public static bool Exists() { string o; return Run("/Query /TN " + Task, out o) == 0; }
+        public static string Enable()
+        {
+            string o; int c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0000:15 /TR \"\\\"" + Application.ExecutablePath + "\\\" --startup\"", out o);
+            return c == 0 ? null : o.Trim();
+        }
+        public static void Disable() { string o; Run("/Delete /F /TN " + Task, out o); }
+    }
+
+    class StartupTweak : Tweak
+    {
+        public StartupTweak() { Name = "Start GameBoost with Windows"; Description = "Opens GameBoost minimized (in low-power mode) when you sign in, so your saved overlay, fan profile and GPU overclock are applied automatically. No admin prompt at login."; }
+        public override bool IsOn() { return AutoStart.IsOn(); }
+        public override void Set(bool on) { if (on) { var e = AutoStart.Enable(); if (e != null) throw new Exception(e); } else AutoStart.Disable(); Settings.Set("autostart", on ? 1 : 0); }
+    }
+}

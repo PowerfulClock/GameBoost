@@ -403,6 +403,7 @@ namespace GameBoost
         public static List<Tweak> All()
         {
             var list = new List<Tweak>();
+            list.Add(new StartupTweak());
             list.Add(new PowerPlanTweak { Name = "Ultimate / High Performance power plan", Description = "Stops the CPU from down-clocking between loads (reduces micro-stutter). Turning off restores the plan you had before. Laptops: use while plugged in." });
             list.Add(new RegTweak { Name = "Windows Game Mode", Description = "Windows' built-in game prioritization; also blocks Windows Update driver installs/restart prompts while you play.", Root = Registry.CurrentUser, Path = @"Software\Microsoft\GameBar" }
                 .Val("AutoGameModeEnabled", 1, 0).Val("AllowAutoGameMode", 1, 0));

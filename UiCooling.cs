@@ -65,12 +65,12 @@ namespace GameBoost
             prow.Resize += (o, e) => { int w = (prow.Width - 40) / 5; foreach (var t in fanTiles) t.Width = w; };
             c.AddRow(prow, 6);
             c.AddRow(Wrap("FIXED SPEED  (minimum 30% so the fans never stop under GameBoost's control)", 8f, Theme.Dim, true), 12);
-            fanSlider = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false }; fanSlider.SetInstant(fanFixed);
-            fanSlider.ValueChanged += (o, e) => { fanFixed = fanSlider.Value; fanTiles[4].Gain = fanFixed + "%"; fanTiles[4].Invalidate(); if (fanMode == 4) { fanApplied = -2; FanTick(); } };
+            fanSlider = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false }; fanFixed = Math.Max(30, Math.Min(100, Settings.GetInt("fanFixed", 60))); fanSlider.SetInstant(fanFixed); fanTiles[4].Gain = fanFixed + "%";
+            fanSlider.ValueChanged += (o, e) => { fanFixed = fanSlider.Value; Settings.Set("fanFixed", fanFixed); fanTiles[4].Gain = fanFixed + "%"; fanTiles[4].Invalidate(); if (fanMode == 4) { fanApplied = -2; FanTick(); } };
             c.AddRow(fanSlider, 4);
             fanStatus = Wrap("Auto: the card controls its own fans.", 9.5f, Theme.Dim); c.AddRow(fanStatus, 12);
             c.AddRow(Wrap("Safety: if the GPU gets within 5 °C of its limit, fans go to 100% whatever the profile. If GameBoost can't read the temperature, it hands control back to Auto.", 8.5f, Theme.Dim), 8);
-            SetFanMode(0, true);
+            int saved = Settings.GetInt("fanMode", 0); SetFanMode(saved >= 0 && saved <= 4 ? saved : 0, true);
             return c;
         }
 
@@ -95,7 +95,7 @@ namespace GameBoost
         void SetFanMode(int m, bool silent = false)
         {
             if (m != 0 && !NvFan.Init()) return;
-            fanMode = m; fanApplied = -2;
+            fanMode = m; fanApplied = -2; Settings.Set("fanMode", m);
             for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == m);
             if (m == 0) { NvFan.Set(-1); fanApplied = -1; if (fanStatus != null) { fanStatus.Text = "Auto: the card controls its own fans."; fanStatus.ForeColor = Theme.Dim; } }
             if (!silent) Notify("Fan profile: " + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed " + fanFixed + "%" }[m], Theme.Blue);
@@ -122,7 +122,7 @@ namespace GameBoost
                     }
                     if (msg == null) { msg = "Target " + fanApplied + "% at " + gt + " °C" + (double.IsNaN(fs) ? "" : "   ·   fans reporting " + fs + "%" + (Math.Abs(fs - fanApplied) > 15 ? " (spinning up)" : "  ✔")); mc = Theme.Accent; }
                 }
-                double cpu = ThermalZone.MaxC();
+                double cpu = ThermalZone.CpuC();
                 try
                 {
                     BeginInvoke((Action)(() =>
@@ -132,7 +132,7 @@ namespace GameBoost
                         int glim = hw != null ? hw.GpuTempLimit : 90;
                         if (double.IsNaN(gt)) { cGpuT.Override = "N/A"; cGpuT.Set(0, "Not reported"); } else { cGpuT.Override = null; cGpuT.Col = TempCol(gt, glim - 10, glim - 3); cGpuT.Set((float)gt, "Limit " + glim + " °C"); }
                         if (double.IsNaN(fs)) { cFanNow.Override = "N/A"; cFanNow.Set(0, "Not reported"); } else { cFanNow.Override = null; cFanNow.Set((float)fs, fanMode == 0 ? "Auto" : "GameBoost profile"); }
-                        if (double.IsNaN(cpu)) { cCpuT.Override = "N/A"; cCpuT.Set(0, "Not reported by Windows"); } else { cCpuT.Override = null; cCpuT.Set((float)cpu, "Board sensor"); }
+                        if (double.IsNaN(cpu)) { cCpuT.Override = "N/A"; cCpuT.Set(0, ThermalZone.Stuck ? "Sensor stuck (fake reading)" : "Not reported by Windows"); } else { cCpuT.Override = null; cCpuT.Set((float)cpu, "Board sensor"); }
                         if (diskTemps.Count == 0) { cDiskT.Override = "N/A"; cDiskT.Set(0, "Not reported"); } else { double t = diskTemps.Max(x => x[0]); cDiskT.Override = null; cDiskT.Col = TempCol(t, 60, 70); cDiskT.Set((float)t, t >= 70 ? "Hot" : "Normal"); }
                         if (msg != null && fanStatus != null) { fanStatus.Text = msg; fanStatus.ForeColor = mc; }
                         if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0);

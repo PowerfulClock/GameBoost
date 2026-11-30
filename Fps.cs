@@ -223,7 +223,7 @@ namespace GameBoost
                     gc = gt >= 85 ? Red : gt >= 78 ? Org : Gry;
                 }
                 double cu = double.NaN; try { if (cpuCtr != null) cu = Math.Min(100, cpuCtr.NextValue()); } catch { }
-                if ((DateTime.Now - lastCpuT).TotalSeconds > 5) { cpuT = ThermalZone.MaxC(); lastCpuT = DateTime.Now; }
+                if ((DateTime.Now - lastCpuT).TotalSeconds > 5) { cpuT = ThermalZone.CpuC(); lastCpuT = DateTime.Now; }
                 lines.Add("CPU  " + F(cu, "%") + (double.IsNaN(cpuT) ? "" : "   " + F(cpuT, "°C")));
                 cc = !double.IsNaN(cpuT) && cpuT >= 90 ? Red : Gry;
                 try

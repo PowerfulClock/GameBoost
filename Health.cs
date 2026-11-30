@@ -92,6 +92,24 @@ namespace GameBoost
 
     static class ThermalZone
     {
+        static readonly System.Collections.Generic.Queue<double> hist = new System.Collections.Generic.Queue<double>();
+        static readonly object lk = new object();
+        public static bool Stuck; public static double StuckValue = double.NaN;
+        // Display-safe CPU temp: NaN if the board sensor is a fixed placeholder (e.g. always 27.85/28 °C)
+        public static double CpuC()
+        {
+            double v = MaxC(); if (double.IsNaN(v)) return v;
+            lock (lk)
+            {
+                hist.Enqueue(v); while (hist.Count > 40) hist.Dequeue();
+                bool placeholder = Math.Abs(v - 27.85) < 0.2 || Math.Abs(v - 28.0) < 0.05 || v < 15;
+                bool flat = hist.Count >= 10 && hist.Max() - hist.Min() < 0.5;
+                if (placeholder || flat) { Stuck = true; StuckValue = v; return double.NaN; }
+                if (hist.Max() - hist.Min() >= 2) Stuck = false;
+                return Stuck ? double.NaN : v;
+            }
+        }
+
         // ACPI thermal zone (motherboard-reported). Not exact core temp, but often tracks CPU heat.
         public static double MaxC()
         {
@@ -369,7 +387,7 @@ namespace GameBoost
                             if (d != null) { s.GpuT = Nv.Num(d, "temperature.gpu"); s.GpuU = Nv.Num(d, "utilization.gpu"); s.GpuClk = Nv.Num(d, "clocks.sm"); s.GpuMax = Nv.Num(d, "clocks.max.sm"); s.GpuW = Nv.Num(d, "power.draw"); s.GpuLim = Nv.Num(d, "power.limit"); s.Fan = Nv.Num(d, "fan.speed"); }
                             if (i++ % 3 == 0) { var t = Nv.Throttle(); if (t != null) s.GpuThermal = t.Any(kv => kv.Key.Contains("thermal") && kv.Value.StartsWith("Active")); }
                         }
-                        var c = clk.Sample(); s.CpuMHz = c[1]; s.CpuLim = c[2]; s.CpuU = c[3]; s.CpuT = ThermalZone.MaxC();
+                        var c = clk.Sample(); s.CpuMHz = c[1]; s.CpuLim = c[2]; s.CpuU = c[3]; s.CpuT = ThermalZone.CpuC();
                         lock (Samples) Samples.Add(s);
                         if (OnSample != null) OnSample(s);
                         int wait = 1000 - (int)sw.ElapsedMilliseconds; if (wait > 0) Thread.Sleep(wait);
