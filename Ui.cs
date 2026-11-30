@@ -444,18 +444,19 @@ namespace GameBoost
             GamingMode.RecoverFromCrash(Log);
             mon.Sample();
             timer = new Timer { Interval = 1500 }; timer.Tick += (s, e) => { if (deferredDone && !lowPower) RefreshData(); }; timer.Start();
-            FormClosing += (s, e) => { MbFan.RestoreAll(); if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
+            FormClosing += (s, e) => { if (!reallyExit && !restartingForUpdate && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideToTray(); return; } if (tray != null) tray.Visible = false; MbFan.RestoreAll(); if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
             Shown += (s, e) =>
             {
                 Updater.CleanupOld(); LayoutPages(); ShowPage(0);
                 if (StartHidden)
                 {   // quiet startup: minimal work now, the rest once you open the window (or after 2 minutes)
-                    Opacity = 1; quiet = true; RestoreSettings();
+                    Opacity = 1; quiet = true; RestoreSettings(); BeginInvoke((Action)HideToTray);
                     Anim.Delay(120000, DeferredInit);
                 }
                 else { RestoreSettings(); DeferredInit(); Anim.Tween(0, 1, 350, v => Opacity = v); }
             };
             Resize += (s, e) => { if (WindowState != FormWindowState.Minimized && !deferredDone) { quiet = false; DeferredInit(); } };
+            InitTray();
             Opacity = 0;
             Resize += (s, e) => SetLowPower(WindowState == FormWindowState.Minimized);
         }
@@ -827,7 +828,7 @@ namespace GameBoost
             }
             bool startup = Environment.GetCommandLineArgs().Contains("--startup");
             bool created; var mutex = new System.Threading.Mutex(true, "GameBoost_SingleInstance", out created);
-            if (!created) return; // already running
+            if (!created) { try { System.Threading.EventWaitHandle.OpenExisting("GameBoost_Show").Set(); } catch { } return; } // already running: bring it up
             if (startup)
             {
                 UpdateInfo su = null; var sth = new System.Threading.Thread(() => su = Updater.Check()) { IsBackground = true }; sth.Start(); sth.Join(10000);
