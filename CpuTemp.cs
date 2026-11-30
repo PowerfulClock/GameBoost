@@ -94,6 +94,23 @@ namespace GameBoost
             }
         }
 
+        // Read a 32-bit SMN register (AMD Zen) through the signed AMDFamily17 module. Read-only.
+        public static bool ReadSmn(uint addr, out uint value)
+        {
+            value = 0;
+            if (!Enabled || !Installed) return false;
+            lock (lk)
+            {
+                string name = ""; try { using (var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0")) name = Convert.ToString(k.GetValue("ProcessorNameString")); } catch { }
+                if (!Open(name) || !isAmd) return false;
+                Mutex m = null; bool got = false;
+                try { m = new Mutex(false, @"Global\Access_PCI"); got = m.WaitOne(20); } catch { }
+                try { long v; if (!Exec("ioctl_read_smn", addr, out v)) return false; value = (uint)v; return true; }
+                finally { if (got) m.ReleaseMutex(); if (m != null) m.Dispose(); }
+            }
+        }
+        public static bool IsAmd { get { return isAmd; } }
+
         public static void Reset() { lock (lk) { try { if (h != null) h.Close(); } catch { } h = null; tried = false; } }
 
         // Extracts the bundled official PawnIO installer and runs it (shows its own setup window)

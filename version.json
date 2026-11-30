@@ -1,8 +1,8 @@
 {
-  "version": "6.9",
+  "version": "7.0",
   "date": "2026-11-30",
-  "notes": "Fan profiles are now tuned to YOUR hardware: GameBoost reads your GPU's own thermal target from the driver and your CPU's temperature limit, and builds Quiet/Balanced/Performance so fans hit 100% before throttling (e.g. 80/75/70 \u00b0C on a GPU with an 83 \u00b0C target). Every setting, including Custom and Fixed, forces 100% at the GPU's target or ~8 \u00b0C under the CPU limit, and immediately if the GPU reports heat throttling.",
-  "size": 3810304,
-  "sha256": "802544869a57748a3be8fff8668c507efe25e6292b3c7ede3e06346cb45e6e01",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.9.exe"
+  "notes": "New Memory page: your RAM kit and per-stick details, live timings read straight from the memory controller on Ryzen (with PawnIO on), tuning presets built for your CPU + RAM type (rated profile, sweet spot, tight timings) with exact BIOS values and voltage limits, one-click Restart into BIOS, Ryzen Master / Intel XTU shortcut, and a built-in multi-threaded memory stability test (5 or 30 min).",
+  "size": 3836416,
+  "sha256": "23840551ac8aab1cb7536b1dd1a107a4153944d16d355e2b818e18c89bff0bd5",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.0.exe"
 }
