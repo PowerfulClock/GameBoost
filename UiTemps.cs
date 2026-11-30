@@ -46,7 +46,7 @@ namespace GameBoost
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed,power.draw,utilization.gpu") : null;
                 double cpu = ThermalZone.CpuC();
-                var hid = Nv.Available ? NvFan.Hidden() : new[] { double.NaN, double.NaN }; dHot = hid[0]; dVram = hid[1];
+                var hid = Nv.Available ? NvFan.Hidden(Nv.Num(d, "temperature.gpu")) : new[] { double.NaN, double.NaN }; dHot = hid[0]; dVram = hid[1];
                 if ((DateTime.Now - lastDisk).TotalSeconds > 60) { ReadDiskTemps(); lastDisk = DateTime.Now; }
                 try { BeginInvoke((Action)(() => { tempBusy = false; ShowTemps(d, cpu); })); } catch { tempBusy = false; }
             }) { IsBackground = true }.Start();

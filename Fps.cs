@@ -217,7 +217,7 @@ namespace GameBoost
                 var d = Nv.Available ? Nv.Query("temperature.gpu,utilization.gpu,clocks.sm,memory.used,memory.total,power.draw") : null;
                 if (d != null)
                 {
-                    double gt = Nv.Num(d, "temperature.gpu"); var hid = NvFan.Hidden(); double vt = hid[1];
+                    double gt = Nv.Num(d, "temperature.gpu"); var hid = NvFan.Hidden(gt); double vt = hid[1];
                     lines.Add("GPU  " + F(gt, "°C") + "   " + F(Nv.Num(d, "utilization.gpu"), "%") + "   " + F(Nv.Num(d, "clocks.sm"), " MHz"));
                     lines.Add("VRAM " + (double.IsNaN(vt) ? "" : vt.ToString("0") + "°C  ") + (Nv.Num(d, "memory.used") / 1024).ToString("0.0") + "/" + (Nv.Num(d, "memory.total") / 1024).ToString("0") + " GB   " + F(Nv.Num(d, "power.draw"), " W"));
                     gc = gt >= 85 || vt >= 100 ? Red : gt >= 78 || vt >= 95 ? Org : Gry;

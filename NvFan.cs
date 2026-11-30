@@ -79,13 +79,26 @@ namespace GameBoost
         }
         // Returns {hotSpot, memoryJunction} in °C (NaN if unavailable)
         static readonly object thLock = new object();
-        public static double[] Hidden() { lock (thLock) return HiddenCore(); }
+        public static string Raw = "";
+        // core = GPU core °C. Readings that don't make physical sense next to the core are dropped:
+        // hot spot must be within core-2 .. core+30, VRAM within core-15 .. core+40.
+        public static double[] Hidden(double core = double.NaN)
+        {
+            double[] r; lock (thLock) r = HiddenCore();
+            if (!double.IsNaN(core))
+            {
+                if (r[0] < core - 2 || r[0] > core + 30) r[0] = double.NaN;
+                if (r[1] < core - 15 || r[1] > core + 40) r[1] = double.NaN;
+            }
+            return r;
+        }
         static double[] HiddenCore()
         {
             var r = new[] { double.NaN, double.NaN };
             try
             {
                 if (!ThInit()) return r; int[] t; if (!ThRead(tMask, out t)) return r;
+                var sb = new System.Text.StringBuilder(gpuName + " mask 0x" + tMask.ToString("X") + ":"); for (int i = 0; i < 32; i++) if (((tMask >> i) & 1) != 0) sb.Append(" [" + i + "]" + (t[i] / 256.0).ToString("0.#")); Raw = sb.ToString();
                 Func<int, double> C = i => { double v = t[i] / 256.0; return v > 5 && v < 130 ? v : double.NaN; };
                 if (gpuName.IndexOf("RTX 50", StringComparison.OrdinalIgnoreCase) >= 0 || gpuName.IndexOf("Blackwell", StringComparison.OrdinalIgnoreCase) >= 0) { r[1] = C(2); }
                 else if (gpuName.IndexOf("RTX 40", StringComparison.OrdinalIgnoreCase) >= 0) { r[0] = C(1); r[1] = C(7); }

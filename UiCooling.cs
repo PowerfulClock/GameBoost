@@ -13,7 +13,7 @@ namespace GameBoost
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
         DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak; int lastWant = -1;
-        double lastHot = double.NaN, lastVram = double.NaN;
+        bool rawLogged; double lastHot = double.NaN, lastVram = double.NaN;
         // Extra fan demand from the hidden sensors, roughly matching what card firmware protects
         static int HiddenLevel(double hot, double vram)
         {
@@ -260,7 +260,7 @@ namespace GameBoost
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
-                var hid = Nv.Available ? NvFan.Hidden() : new[] { double.NaN, double.NaN }; double hot = hid[0], vram = hid[1]; lastHot = hot; lastVram = vram;
+                var hid = Nv.Available ? NvFan.Hidden(gt) : new[] { double.NaN, double.NaN }; double hot = hid[0], vram = hid[1]; lastHot = hot; lastVram = vram; if (!rawLogged && NvFan.Raw.Length > 0) { rawLogged = true; Log("GPU sensors: " + NvFan.Raw); }
                 bool anyCtl = fanMode != 0 || MbActive;
                 // Only treat it as real throttling if the GPU is actually at its thermal target, busy, and has lost clocks, 3 checks in a row
                 if (anyCtl && Nv.Available && !double.IsNaN(gt) && gt >= ThermalLimits.GpuTarget - 2)
@@ -278,7 +278,7 @@ namespace GameBoost
                     int lim = hw != null ? hw.GpuTempLimit : 88; int want;
                     if (double.IsNaN(gt)) { readFails++; if (readFails < 3 && fanApplied >= 0) { want = fanApplied; msg = "Temperature read skipped, holding " + fanApplied + "%."; } else { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; } }
                     else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { readFails = 0; want = 100; if (lastWant != 100) Log("Fans to 100%: " + (thermalHit ? "confirmed GPU throttling" : "GPU at " + gt + " °C (guard " + ThermalLimits.Emergency(true) + " °C)")); msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
-                    else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); int hl = HiddenLevel(hot, vram); if (hl > want) { want = hl; if (lastWant < hl - 10) Log("GPU fans to " + hl + "% for " + (!double.IsNaN(vram) && vram > 84 ? "VRAM at " + vram.ToString("0") + " °C" : "hot spot at " + hot.ToString("0") + " °C")); } }
+                    else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt));} }
                     // Smooth: rise right away, but come down at most 4% per check so fans don't pulse up and down
                     if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
