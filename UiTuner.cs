@@ -60,7 +60,7 @@ namespace GameBoost
 
     class PresetTile : AnimControl
     {
-        public string Title, Offsets, Gain, Risk; public Color Col; public bool Selected; float sel;
+        public string Title, Offsets, Gain, Risk, Foot = "est. FPS in GPU-heavy games"; public Color Col; public bool Selected; float sel;
         public PresetTile() { Height = 118; }
         public void Select(bool v) { Selected = v; Kick(); }
         protected override bool Tick() { float t = Selected ? 1 : 0; sel += (t - sel) * .2f; return Math.Abs(t - sel) > .004f; }
@@ -74,10 +74,12 @@ namespace GameBoost
                 using (var pen = new Pen(Theme.Mix(Theme.Line, Col, Math.Max(sel, hover * .5f)), 1 + sel)) g.DrawPath(pen, p);
             }
             using (var f = Theme.F(12f, true)) using (var b = new SolidBrush(Col)) g.DrawString(Title, f, b, r.X + 14, r.Y + 10);
-            using (var f = Theme.F(8f, true)) using (var b = new SolidBrush(Theme.Dim)) { var sz = g.MeasureString(Risk, f); g.DrawString(Risk, f, b, r.Right - sz.Width - 12, r.Y + 15); }
+            float tw; using (var f = Theme.F(12f, true)) tw = g.MeasureString(Title, f).Width;
+            if (!string.IsNullOrEmpty(Risk) && !Risk.Equals(Title, StringComparison.OrdinalIgnoreCase))
+                using (var f = Theme.F(8f, true)) using (var b = new SolidBrush(Theme.Dim)) { var sz = g.MeasureString(Risk, f); if (r.X + 14 + tw + 6 < r.Right - sz.Width - 12) g.DrawString(Risk, f, b, r.Right - sz.Width - 12, r.Y + 15); }
             using (var f = Theme.F(9f)) using (var b = new SolidBrush(Theme.Dim)) g.DrawString(Offsets, f, b, r.X + 14, r.Y + 40);
             using (var f = Theme.F(15f, true)) using (var b = new SolidBrush(Theme.Fg)) g.DrawString(Gain, f, b, r.X + 12, r.Y + 62);
-            using (var f = Theme.F(8f)) using (var b = new SolidBrush(Theme.Dim)) g.DrawString("est. FPS in GPU-heavy games", f, b, r.X + 14, r.Y + 92);
+            using (var f = Theme.F(8f)) using (var b = new SolidBrush(Theme.Dim)) if (!string.IsNullOrEmpty(Foot)) g.DrawString(Foot, f, b, r.X + 14, r.Y + 92);
             if (sel > .02f) using (var b = new SolidBrush(Color.FromArgb((int)(255 * sel), Col))) g.FillEllipse(b, r.Right - 22, r.Bottom - 22, 10, 10);
         }
     }

@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = Math.Max(30, Math.Min(60, Settings.GetInt("gpuFanMin", 30))); bool fanStopWarned; int lastWant = -1;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = Math.Max(30, Math.Min(60, Settings.GetInt("gpuFanMin2", 30))); DateTime fanSetAt = DateTime.MinValue; bool fanStopWarned; int lastWant = -1;
         bool rawLogged; double lastHot = double.NaN, lastVram = double.NaN;
         // Extra fan demand from the hidden sensors, roughly matching what card firmware protects
         static int HiddenLevel(double hot, double vram)
@@ -72,7 +72,7 @@ namespace GameBoost
             fanTiles.Clear();
             for (int i = 0; i < defs.Length; i++)
             {
-                var d = defs[i]; var t = new PresetTile { Title = d.N, Offsets = d.O, Gain = d.G, Risk = d.R, Col = d.C, Margin = new Padding(0, 0, 8, 0) };
+                var d = defs[i]; var t = new PresetTile { Title = d.N, Offsets = d.O, Gain = d.G, Risk = d.R, Col = d.C, Foot = "", Margin = new Padding(0, 0, 8, 0) };
                 int k = i; t.Click += (o, e) => SetFanMode(k); fanTiles.Add(t); prow.Controls.Add(t);
             }
             prow.Resize += (o, e) => { int w = (prow.Width - 48) / 6; foreach (var t in fanTiles) t.Width = w; };
@@ -290,12 +290,12 @@ namespace GameBoost
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
                     lastWant = want;
                     // Fans reporting 0% while GameBoost has them on manual: re-apply, then hand back to the card if it refuses
-                    if (!double.IsNaN(fs) && fs < 1 && fanApplied >= 30) zeroStreak++; else zeroStreak = 0;
+                    if (!double.IsNaN(fs) && fs < 1 && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 15) zeroStreak++; else zeroStreak = 0;
                     // Fans read 0% under manual control = the level is below this card's minimum spin speed, so the card stops them
                     // (and its zero-RPM mode then cycles them on/off). Raise the floor and remember it for this card; never give up control.
-                    if (zeroStreak == 2)
+                    if (zeroStreak == 5)
                     {
-                        if (gpuFanMin < 60) { gpuFanMin += 5; Settings.Set("gpuFanMin", gpuFanMin); Log("GPU fans stopped at " + fanApplied + "%: below this card's minimum spin speed. Minimum raised to " + gpuFanMin + "%."); want = Math.Max(want, gpuFanMin); NvFan.Set(want); fanApplied = want; }
+                        if (gpuFanMin < 60) { gpuFanMin += 5; Settings.Set("gpuFanMin2", gpuFanMin); fanSetAt = DateTime.Now; Log("GPU fans stopped at " + fanApplied + "%: below this card's minimum spin speed. Minimum raised to " + gpuFanMin + "%."); want = Math.Max(want, gpuFanMin); NvFan.Set(want); fanApplied = want; }
                         zeroStreak = 0;
                         if (gpuFanMin >= 60 && !fanStopWarned) { fanStopWarned = true; Log("This card keeps stopping its fans at idle even at 60%. Its firmware forces fan-stop; GameBoost will keep re-applying your profile."); }
                     }
@@ -313,16 +313,16 @@ namespace GameBoost
                     {
                         int mode, lvl; if (NvFan.Readback(out mode, out lvl) && (mode != 1 || Math.Abs(lvl - Math.Max(30, want)) > 2))
                         {
-                            driverResets++; NvFan.Set(want);
+                            driverResets++; NvFan.Set(want); fanSetAt = DateTime.Now;
                             if (driverResets <= 3 || driverResets % 20 == 0) Log("The driver had switched GPU fans to " + (mode != 1 ? "Auto" : lvl + "%") + " instead of " + want + "%. Re-applied" + (driverResets > 3 ? " (" + driverResets + " times so far)" : "") + ".");
                         }
                     }
                     if (want != fanApplied)
                     {
                         bool ok = NvFan.Set(want);
-                        if (ok) fanApplied = want; else { msg = "The driver rejected the fan change. Some cards lock fan control; back on Auto."; mc = Theme.Warn; NvFan.Set(-1); fanApplied = -1; fanMode = 0; }
+                        if (ok) { if (fanApplied < 30) fanSetAt = DateTime.Now; fanApplied = want; } else { msg = "The driver rejected the fan change. Some cards lock fan control; back on Auto."; mc = Theme.Warn; NvFan.Set(-1); fanApplied = -1; fanMode = 0; }
                     }
-                    if (msg == null) { msg = "Target " + fanApplied + "% at " + gt + " °C" + (double.IsNaN(fs) ? "" : "   ·   fans reporting " + fs + "%" + (Math.Abs(fs - fanApplied) > 15 ? " (spinning up)" : "  ✔")); mc = Theme.Accent; }
+                    if (msg == null) { msg = "Target " + fanApplied + "% at " + gt.ToString("0") + " °C" + (gpuFanMin > 30 && fanApplied == gpuFanMin ? " (your card's minimum spin speed)" : "") + (double.IsNaN(fs) ? "" : "   ·   fans reporting " + fs + "%" + (Math.Abs(fs - fanApplied) > 15 ? " (spinning up)" : "  ✔")); mc = Theme.Accent; }
                 }
                 double cpu = ThermalZone.CpuC();
                 List<MbChannel> mbNow = null; var mbTxt = new List<string>();

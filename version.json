@@ -1,8 +1,8 @@
 {
-  "version": "8.5",
+  "version": "8.6",
   "date": "2026-11-30",
-  "notes": "The Update tab is now always in the sidebar, with a Check for updates button. It shows whether you're up to date, when it last checked, and gets a dot when a new version is available.",
-  "size": 3853312,
-  "sha256": "1fd61c3841f2f711178f87686ccb5978f72ff7ddb9afac4aa4852806e6ae3440",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.5.exe"
+  "notes": "Fix: GPU fans now follow the curve again at low temperatures. v8.4 mistook fans spinning up from a stop for a card minimum and raised the floor to 50%; that learned minimum is reset and now only changes if the fans stay stopped for 10+ seconds after settling. Also fixes overlapping labels on the fan profile tiles.",
+  "size": 3853824,
+  "sha256": "3799918504539318c1d07146d49550cd3e2be607709bdb29b04e0c58d6cf4ce9",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.6.exe"
 }
