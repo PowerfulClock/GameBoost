@@ -290,12 +290,19 @@ namespace GameBoost
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
                     lastWant = want;
                     // Fans reporting 0% while GameBoost has them on manual: re-apply, then hand back to the card if it refuses
-                    if (!double.IsNaN(fs) && fs < 1 && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 15) zeroStreak++; else zeroStreak = 0;
+                    if (!double.IsNaN(fs) && fs < 1 && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 8) zeroStreak++; else zeroStreak = 0;
                     // Fans read 0% under manual control = the level is below this card's minimum spin speed, so the card stops them
                     // (and its zero-RPM mode then cycles them on/off). Raise the floor and remember it for this card; never give up control.
-                    if (zeroStreak == 5)
+                    if (zeroStreak == 3)
                     {
-                        if (gpuFanMin < 60) { gpuFanMin += 5; Settings.Set("gpuFanMin2", gpuFanMin); fanSetAt = DateTime.Now; Log("GPU fans stopped at " + fanApplied + "%: below this card's minimum spin speed. Minimum raised to " + gpuFanMin + "%."); want = Math.Max(want, gpuFanMin); NvFan.Set(want); fanApplied = want; }
+                        if (gpuFanMin < 60)
+                        {
+                            // Stopped fans often need a stronger push to start than to keep turning: kick to 60%, then the normal
+                            // 4%-per-check ramp-down settles them at the new minimum
+                            gpuFanMin = Math.Min(60, gpuFanMin + 10); Settings.Set("gpuFanMin2", gpuFanMin); fanSetAt = DateTime.Now;
+                            Log("GPU fans stayed stopped at " + fanApplied + "% (below this card's minimum spin speed). Kick-starting them and raising the minimum to " + gpuFanMin + "%.");
+                            want = Math.Max(want, gpuFanMin); if (NvFan.Set(60)) fanApplied = 60;
+                        }
                         zeroStreak = 0;
                         if (gpuFanMin >= 60 && !fanStopWarned) { fanStopWarned = true; Log("This card keeps stopping its fans at idle even at 60%. Its firmware forces fan-stop; GameBoost will keep re-applying your profile."); }
                     }

@@ -1,8 +1,8 @@
 {
-  "version": "8.6",
+  "version": "8.7",
   "date": "2026-11-30",
-  "notes": "Fix: GPU fans now follow the curve again at low temperatures. v8.4 mistook fans spinning up from a stop for a card minimum and raised the floor to 50%; that learned minimum is reset and now only changes if the fans stay stopped for 10+ seconds after settling. Also fixes overlapping labels on the fan profile tiles.",
+  "notes": "Fix: GPU fans that stay stopped at low curve speeds. If the card's fans don't spin at the requested speed, GameBoost now kick-starts them at 60%, raises its minimum for your card by 10% (saved), and eases back down, within about 15 seconds instead of minutes.",
   "size": 3853824,
-  "sha256": "3799918504539318c1d07146d49550cd3e2be607709bdb29b04e0c58d6cf4ce9",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.6.exe"
+  "sha256": "656d2c46644932a92a487e8de945f912529df2da335d0c8a99563535305e7bfb",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.7.exe"
 }
