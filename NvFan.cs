@@ -78,7 +78,9 @@ namespace GameBoost
             finally { Marshal.FreeHGlobal(b); }
         }
         // Returns {hotSpot, memoryJunction} in °C (NaN if unavailable)
-        public static double[] Hidden()
+        static readonly object thLock = new object();
+        public static double[] Hidden() { lock (thLock) return HiddenCore(); }
+        static double[] HiddenCore()
         {
             var r = new[] { double.NaN, double.NaN };
             try

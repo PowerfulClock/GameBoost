@@ -11,7 +11,7 @@ namespace GameBoost
 {
     partial class MainForm
     {
-        StatCard tGpu, tCpu, tDisk, tFan; int fanZeroHot; Label tempHdr; System.Windows.Forms.Timer tempTimer; bool tempBusy; DateTime lastDisk = DateTime.MinValue;
+        double dHot = double.NaN, dVram = double.NaN; StatCard tGpu, tCpu, tDisk, tFan; int fanZeroHot; Label tempHdr; System.Windows.Forms.Timer tempTimer; bool tempBusy; DateTime lastDisk = DateTime.MinValue;
         List<double[]> diskTemps = new List<double[]>(); List<string> diskNames = new List<string>();
 
         void BuildTemps()
@@ -46,6 +46,7 @@ namespace GameBoost
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed,power.draw,utilization.gpu") : null;
                 double cpu = ThermalZone.CpuC();
+                var hid = Nv.Available ? NvFan.Hidden() : new[] { double.NaN, double.NaN }; dHot = hid[0]; dVram = hid[1];
                 if ((DateTime.Now - lastDisk).TotalSeconds > 60) { ReadDiskTemps(); lastDisk = DateTime.Now; }
                 try { BeginInvoke((Action)(() => { tempBusy = false; ShowTemps(d, cpu); })); } catch { tempBusy = false; }
             }) { IsBackground = true }.Start();
@@ -60,6 +61,12 @@ namespace GameBoost
             {
                 tGpu.Override = null; tGpu.Col = TempCol(gt, glim - 10, glim - 3);
                 tGpu.Set((float)gt, (gt >= glim - 3 ? "Near limit (" + glim + " °C)!" : gt >= glim - 10 ? "Warm · limit " + glim + " °C" : gu >= 50 ? "Normal under load · limit " + glim + " °C" : "Normal · limit " + glim + " °C") + (double.IsNaN(pw) ? "" : "  ·  " + pw.ToString("0") + " W"));
+                if (!double.IsNaN(dVram) || !double.IsNaN(dHot))
+                {
+                    // Hidden sensors replace the generic line: VRAM up to ~95 °C is normal for GDDR6X under load, 100+ is too hot
+                    tGpu.Set((float)gt, (double.IsNaN(dVram) ? "" : "VRAM " + dVram.ToString("0") + " °C" + (dVram >= 100 ? " HOT" : dVram >= 95 ? " warm" : "")) + (double.IsNaN(dHot) ? "" : (double.IsNaN(dVram) ? "" : "  ·  ") + "Hot spot " + dHot.ToString("0") + " °C") + (double.IsNaN(pw) ? "" : "  ·  " + pw.ToString("0") + " W"));
+                    if (dVram >= 100 || dHot >= 105) tGpu.Col = Color.FromArgb(255, 95, 95); else if (dVram >= 95 || dHot >= 95) tGpu.Col = Theme.Warn;
+                }
             }
             if (double.IsNaN(cpu)) { tCpu.Override = "N/A"; tCpu.Set(0, "Turn on accurate CPU temp on the Cooling page"); }
             else { tCpu.Override = null; tCpu.Col = TempCol(cpu, clim - 12, clim - 3); tCpu.Set((float)cpu, (ThermalZone.FromDriver ? "CPU sensor" : "Board sensor") + " · limit " + clim + " °C"); }

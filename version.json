@@ -1,8 +1,8 @@
 {
-  "version": "7.9",
+  "version": "8.0",
   "date": "2026-11-30",
-  "notes": "GPU fans now watch the hidden sensors the card's firmware uses: GPU hot spot and VRAM (memory junction) temperature, read the same way as LibreHardwareMonitor/HWiNFO. Fan curves speed up early when VRAM passes ~85 \u00b0C or the hot spot passes ~88 \u00b0C, so the firmware no longer has to jump to ~100%. The Cooling page shows both temperatures, and if the firmware still takes over, the message says which sensor it's protecting.",
-  "size": 3848704,
-  "sha256": "fbe0cb833e405f9b2f8e4ff7dd3e0370af4af440b502349a1fce1384f8053638",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.9.exe"
+  "notes": "VRAM (memory) temperature and GPU hot spot now also show on the Dashboard GPU tile and in the performance overlay, with orange/red warnings when they run hot.",
+  "size": 3849728,
+  "sha256": "cd0a0355e335321b2206596323e29c4a26635f9b772c7579352a5c53f73c76ac",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.0.exe"
 }
