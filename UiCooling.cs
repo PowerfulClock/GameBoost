@@ -13,6 +13,15 @@ namespace GameBoost
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
         DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak; int lastWant = -1;
+        double lastHot = double.NaN, lastVram = double.NaN;
+        // Extra fan demand from the hidden sensors, roughly matching what card firmware protects
+        static int HiddenLevel(double hot, double vram)
+        {
+            int l = 0;
+            if (!double.IsNaN(vram)) l = Math.Max(l, vram <= 84 ? 0 : vram >= 100 ? 100 : (int)(40 + (vram - 84) * 60 / 16.0));
+            if (!double.IsNaN(hot)) l = Math.Max(l, hot <= 88 ? 0 : hot >= 100 ? 100 : (int)(50 + (hot - 88) * 50 / 12.0));
+            return l;
+        }
         int fanMode; int fanFixed = 60; int fanApplied = -2; System.Windows.Forms.Timer fanTimer; bool fanBusy;
         FlowLayoutPanel coolFlow; StatCard cGpuT, cFanNow, cCpuT, cDiskT; Label fanStatus; List<PresetTile> fanTiles = new List<PresetTile>(); ModernSlider fanSlider;
         static readonly int[][][] Curves = {
@@ -251,6 +260,7 @@ namespace GameBoost
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
+                var hid = Nv.Available ? NvFan.Hidden() : new[] { double.NaN, double.NaN }; double hot = hid[0], vram = hid[1]; lastHot = hot; lastVram = vram;
                 bool anyCtl = fanMode != 0 || MbActive;
                 // Only treat it as real throttling if the GPU is actually at its thermal target, busy, and has lost clocks, 3 checks in a row
                 if (anyCtl && Nv.Available && !double.IsNaN(gt) && gt >= ThermalLimits.GpuTarget - 2)
@@ -268,7 +278,7 @@ namespace GameBoost
                     int lim = hw != null ? hw.GpuTempLimit : 88; int want;
                     if (double.IsNaN(gt)) { readFails++; if (readFails < 3 && fanApplied >= 0) { want = fanApplied; msg = "Temperature read skipped, holding " + fanApplied + "%."; } else { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; } }
                     else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { readFails = 0; want = 100; if (lastWant != 100) Log("Fans to 100%: " + (thermalHit ? "confirmed GPU throttling" : "GPU at " + gt + " °C (guard " + ThermalLimits.Emergency(true) + " °C)")); msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
-                    else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
+                    else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); int hl = HiddenLevel(hot, vram); if (hl > want) { want = hl; if (lastWant < hl - 10) Log("GPU fans to " + hl + "% for " + (!double.IsNaN(vram) && vram > 84 ? "VRAM at " + vram.ToString("0") + " °C" : "hot spot at " + hot.ToString("0") + " °C")); } }
                     // Smooth: rise right away, but come down at most 4% per check so fans don't pulse up and down
                     if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
@@ -283,8 +293,9 @@ namespace GameBoost
                     {
                         string[] rivals = { "MSIAfterburner", "NVIDIA App", "nvcontainer_tuning", "GPUTweakIII", "ArmouryCrate", "FanControl", "EVGAPrecisionX1", "SignalRgb", "iCUE", "CAM", "ThrottleStop" };
                         var running = System.Diagnostics.Process.GetProcesses().Select(p => { try { return p.ProcessName; } catch { return ""; } }).Where(n => rivals.Any(r => n.IndexOf(r, StringComparison.OrdinalIgnoreCase) >= 0)).Distinct().ToList();
-                        Log("GPU fans at " + fs + "% but GameBoost asked for " + fanApplied + "% at " + gt + " °C" + (running.Count > 0 ? ". Another fan tool is running: " + string.Join(", ", running) + ". Close it or set its fan control to default." : ". The card's firmware or another app is overriding fan control."));
-                        msg = "Fans at " + fs + "% but GameBoost asked for " + fanApplied + "%" + (running.Count > 0 ? ": " + string.Join(", ", running) + " is also controlling fans." : ": something else is overriding them (see Activity)."); mc = Theme.Warn;
+                        string why = !double.IsNaN(vram) && vram >= 90 ? ". The card's firmware is protecting its VRAM (memory) at " + vram.ToString("0") + " °C, which is normal for GDDR6X under load" : !double.IsNaN(hot) && hot >= 95 ? ". The card's firmware is protecting its hot spot at " + hot.ToString("0") + " °C" : "";
+                        Log("GPU fans at " + fs + "% but GameBoost asked for " + fanApplied + "% at " + gt.ToString("0") + " °C" + why + (why.Length > 0 ? "." : running.Count > 0 ? ". Another fan tool is running: " + string.Join(", ", running) + ". Close it or set its fan control to default." : ". The card's firmware or another app is overriding fan control."));
+                        msg = "Fans at " + fs + "% but GameBoost asked for " + fanApplied + "%" + (running.Count > 0 ? ": " + string.Join(", ", running) + " is also controlling fans." : why.Length > 0 ? why.Replace(". The", ": the") : ": something else is overriding them (see Activity)."); mc = Theme.Warn;
                     }
                     if (want != fanApplied)
                     {
@@ -308,7 +319,7 @@ namespace GameBoost
                         fanBusy = false;
                         if (lowPower || cGpuT == null) { if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0); return; }
                         int glim = hw != null ? hw.GpuTempLimit : 90;
-                        if (double.IsNaN(gt)) { cGpuT.Override = "N/A"; cGpuT.Set(0, "Not reported"); } else { cGpuT.Override = null; cGpuT.Col = TempCol(gt, glim - 10, glim - 3); cGpuT.Set((float)gt, "Limit " + glim + " °C"); }
+                        if (double.IsNaN(gt)) { cGpuT.Override = "N/A"; cGpuT.Set(0, "Not reported"); } else { cGpuT.Override = null; cGpuT.Col = TempCol(gt, glim - 10, glim - 3); cGpuT.Set((float)gt, (double.IsNaN(hot) ? "" : "Hot spot " + hot.ToString("0") + "°  ") + (double.IsNaN(vram) ? "Limit " + glim + " °C" : "VRAM " + vram.ToString("0") + "°")); if (!double.IsNaN(vram) && vram >= 95) cGpuT.Col = Theme.Warn; }
                         if (double.IsNaN(fs)) { cFanNow.Override = "N/A"; cFanNow.Set(0, "Not reported"); } else { cFanNow.Override = null; cFanNow.Set((float)fs, fanMode == 0 ? "Auto" : "GameBoost profile"); }
                         if (double.IsNaN(cpu)) { cCpuT.Override = "N/A"; cCpuT.Set(0, CpuTemp.Enabled ? CpuTemp.Error : "Turn on accurate CPU temp below"); } else { cCpuT.Override = null; cCpuT.Col = TempCol(cpu, (hw != null ? hw.CpuTempLimit : 95) - 12, (hw != null ? hw.CpuTempLimit : 95) - 3); cCpuT.Set((float)cpu, ThermalZone.FromDriver ? "CPU sensor (exact)" : "Board sensor"); }
                         if (diskTemps.Count == 0) { cDiskT.Override = "N/A"; cDiskT.Set(0, "Not reported"); } else { double t = diskTemps.Max(x => x[0]); cDiskT.Override = null; cDiskT.Col = TempCol(t, 60, 70); cDiskT.Set((float)t, t >= 70 ? "Hot" : "Normal"); }

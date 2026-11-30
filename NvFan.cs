@@ -43,6 +43,56 @@ namespace GameBoost
             return b;
         }
 
+        // ---- Hidden GPU sensors: hot spot and VRAM (memory junction), same NVAPI call LibreHardwareMonitor/HWiNFO use ----
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int D_Th(IntPtr gpu, IntPtr data);
+        static D_Th getTh; static IntPtr tGpu; static uint tMask; static bool tTried; static string gpuName = "";
+        const int TH_SIZE = 4 + 4 + 8 * 4 + 32 * 4;
+        static bool ThInit()
+        {
+            if (tTried) return getTh != null && tMask > 0; tTried = true;
+            try
+            {
+                var init = (D_Init)Marshal.GetDelegateForFunctionPointer(QI(0x0150E828), typeof(D_Init));
+                var en = (D_Enum)Marshal.GetDelegateForFunctionPointer(QI(0xE5AC921F), typeof(D_Enum));
+                IntPtr f = QI(0x65FE3AAD); if (f == IntPtr.Zero || init() != 0) return false;
+                getTh = (D_Th)Marshal.GetDelegateForFunctionPointer(f, typeof(D_Th));
+                var hs = new IntPtr[64]; int n; if (en(hs, out n) != 0 || n < 1) return false; tGpu = hs[0];
+                for (int bit = 0; bit < 32; bit++) { uint m = 1u << bit; int[] t; if (ThRead(m, out t)) { tMask = (m << 1) - 1; continue; } break; }
+                var d = Nv.Query("name"); if (d != null) gpuName = d["name"];
+                return tMask > 0;
+            }
+            catch { return false; }
+        }
+        static bool ThRead(uint mask, out int[] temps)
+        {
+            temps = null; IntPtr b = Marshal.AllocHGlobal(TH_SIZE);
+            try
+            {
+                for (int i = 0; i < TH_SIZE; i++) Marshal.WriteByte(b, i, 0);
+                Marshal.WriteInt32(b, 0, TH_SIZE | (2 << 16)); Marshal.WriteInt32(b, 4, (int)mask);
+                if (getTh(tGpu, b) != 0) return false;
+                temps = new int[32]; for (int i = 0; i < 32; i++) temps[i] = Marshal.ReadInt32(b, 40 + i * 4);
+                return true;
+            }
+            catch { return false; }
+            finally { Marshal.FreeHGlobal(b); }
+        }
+        // Returns {hotSpot, memoryJunction} in °C (NaN if unavailable)
+        public static double[] Hidden()
+        {
+            var r = new[] { double.NaN, double.NaN };
+            try
+            {
+                if (!ThInit()) return r; int[] t; if (!ThRead(tMask, out t)) return r;
+                Func<int, double> C = i => { double v = t[i] / 256.0; return v > 5 && v < 130 ? v : double.NaN; };
+                if (gpuName.IndexOf("RTX 50", StringComparison.OrdinalIgnoreCase) >= 0 || gpuName.IndexOf("Blackwell", StringComparison.OrdinalIgnoreCase) >= 0) { r[1] = C(2); }
+                else if (gpuName.IndexOf("RTX 40", StringComparison.OrdinalIgnoreCase) >= 0) { r[0] = C(1); r[1] = C(7); }
+                else { r[0] = C(1); r[1] = C(9); }
+            }
+            catch { }
+            return r;
+        }
+
         // level < 0 = back to automatic (driver/VBIOS curve)
         public static bool Set(int level)
         {

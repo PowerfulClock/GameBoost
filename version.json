@@ -1,8 +1,8 @@
 {
-  "version": "7.8",
+  "version": "7.9",
   "date": "2026-11-30",
-  "notes": "GPU fan fixes: the 'not spinning while warm' warning no longer fires during the card's normal zero-RPM mode (fans stopped below ~60 \u00b0C); it now only warns if the fans are stopped at 75 \u00b0C or more for several readings. Under GameBoost's control the fans can never be set below 30%, and if a card reports 0% anyway GameBoost re-applies the speed or hands control back to the card, logging it in Activity.",
-  "size": 3846144,
-  "sha256": "47ef9aadc7f6918983aaf8a9bc76ddb766cca04daa8a796c35ea6a1961e2ad9c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.8.exe"
+  "notes": "GPU fans now watch the hidden sensors the card's firmware uses: GPU hot spot and VRAM (memory junction) temperature, read the same way as LibreHardwareMonitor/HWiNFO. Fan curves speed up early when VRAM passes ~85 \u00b0C or the hot spot passes ~88 \u00b0C, so the firmware no longer has to jump to ~100%. The Cooling page shows both temperatures, and if the firmware still takes over, the message says which sensor it's protecting.",
+  "size": 3848704,
+  "sha256": "fbe0cb833e405f9b2f8e4ff7dd3e0370af4af440b502349a1fce1384f8053638",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.9.exe"
 }
