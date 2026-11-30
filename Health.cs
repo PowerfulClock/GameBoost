@@ -96,8 +96,10 @@ namespace GameBoost
         static readonly object lk = new object();
         public static bool Stuck; public static double StuckValue = double.NaN;
         // Display-safe CPU temp: NaN if the board sensor is a fixed placeholder (e.g. always 27.85/28 °C)
+        public static bool FromDriver;
         public static double CpuC()
         {
+            double d = CpuTemp.Read(); FromDriver = !double.IsNaN(d); if (FromDriver) { Stuck = false; return Math.Round(d, 1); }
             double v = MaxC(); if (double.IsNaN(v)) return v;
             lock (lk)
             {
@@ -177,12 +179,12 @@ namespace GameBoost
                 var ts = Enumerable.Range(0, n).Select(i => new Thread(() => counts[i] = Work(() => run)) { IsBackground = true }).ToList();
                 ts.ForEach(t => t.Start());
                 var avgs = new List<double>(); var lims = new List<double>(); var temps = new List<double>();
-                double tz0 = ThermalZone.MaxC();
+                double tz0 = ThermalZone.CpuC();
                 while (sw.ElapsedMilliseconds < 20000)
                 {
                     Thread.Sleep(500); var s = clk.Sample();
                     if (!double.IsNaN(s[1])) avgs.Add(s[1]); if (!double.IsNaN(s[2])) lims.Add(s[2]);
-                    double tz = ThermalZone.MaxC(); if (!double.IsNaN(tz)) temps.Add(tz);
+                    double tz = ThermalZone.CpuC(); if (!double.IsNaN(tz)) temps.Add(tz);
                     P("Stress testing all cores (" + (20 - sw.ElapsedMilliseconds / 1000) + " s)...", .15f + .35f * sw.ElapsedMilliseconds / 20000f);
                 }
                 run = false; ts.ForEach(t => t.Join());
@@ -213,7 +215,7 @@ namespace GameBoost
                     int lim = hw.CpuTempLimit;
                     if (tMax >= lim - 3) R(3, "CPU temperature (thermal zone)", tMax.ToString("0") + " °C", "At the CPU's limit (" + lim + " °C). Check the cooler, thermal paste and fans.");
                     else if (tMax >= lim - 12) R(2, "CPU temperature (thermal zone)", tMax.ToString("0") + " °C", "Hot but within spec (limit " + lim + " °C)." + (hw.IsRyzen ? " Ryzen 7000/9000 chips are designed to run warm." : ""));
-                    else R(0, "CPU temperature (thermal zone)", tMax.ToString("0") + " °C", "Comfortable under full load (limit " + lim + " °C). Motherboard sensor, so roughly ±5 °C.");
+                    else R(0, ThermalZone.FromDriver ? "CPU temperature" : "CPU temperature (thermal zone)", tMax.ToString("0") + " °C", "Comfortable under full load (limit " + lim + " °C). Motherboard sensor, so roughly ±5 °C.");
                 }
                 else R(1, "CPU temperature", "Not exposed by Windows", "This PC doesn't report a usable CPU temperature to Windows without a kernel driver. The clock-stability test above is the throttling check; HWiNFO shows exact temps.");
             }

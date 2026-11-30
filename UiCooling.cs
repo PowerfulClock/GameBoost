@@ -36,6 +36,7 @@ namespace GameBoost
             var cards = new[] { cGpuT, cFanNow, cCpuT, cDiskT }; row.Controls.AddRange(cards);
             row.Resize += (s, e) => { int gap = 14, w = (row.Width - gap * 3) / 4; for (int i = 0; i < 4; i++) cards[i].Bounds = new Rectangle(i * (w + gap), 0, w, 120); };
             coolFlow.Controls.Add(row);
+            coolFlow.Controls.Add(CpuSensorCard());
             coolFlow.Controls.Add(GpuFanCard());
             coolFlow.Controls.Add(CaseFanCard());
             fanTimer = new System.Windows.Forms.Timer { Interval = 2000 }; fanTimer.Tick += (s, e) => FanTick(); fanTimer.Start(); // keeps running when minimized
@@ -71,6 +72,44 @@ namespace GameBoost
             fanStatus = Wrap("Auto: the card controls its own fans.", 9.5f, Theme.Dim); c.AddRow(fanStatus, 12);
             c.AddRow(Wrap("Safety: if the GPU gets within 5 °C of its limit, fans go to 100% whatever the profile. If GameBoost can't read the temperature, it hands control back to Auto.", 8.5f, Theme.Dim), 8);
             int saved = Settings.GetInt("fanMode", 0); SetFanMode(saved >= 0 && saved <= 4 ? saved : 0, true);
+            return c;
+        }
+
+        StackCard CpuSensorCard()
+        {
+            var c = new StackCard { Glow = Theme.Blue, Margin = new Padding(0, 0, 0, 12) };
+            var title = Wrap("Accurate CPU temperature", 12.5f, Theme.Fg, true); c.AddRow(title, 0);
+            c.AddRow(Wrap("Windows doesn't give apps the real CPU temperature. GameBoost can read it straight from the CPU's own sensor using PawnIO, the signed driver also used by LibreHardwareMonitor and FanControl. It's read-only: GameBoost only reads the temperature register, nothing is changed on your hardware.", 9.5f, Theme.Dim), 8);
+            var st = Wrap("", 9.5f, Theme.Fg, true); c.AddRow(st, 10);
+            var sw = new ToggleSwitch();
+            var row = new Panel { Height = 34, BackColor = Theme.Card };
+            var lbl = new Label { Text = "Use PawnIO for CPU temperature", Font = Theme.F(10.5f, true), ForeColor = Theme.Fg, AutoSize = true, Location = new Point(0, 6), BackColor = Theme.Card };
+            row.Controls.Add(lbl); row.Controls.Add(sw); row.Resize += (o, e) => sw.Location = new Point(row.Width - 56, 2);
+            c.AddRow(row, 10);
+            c.Resize += (o, e) => { row.Left = 22; row.Width = c.Width - 44; };
+            c.AddRow(Wrap("\u26A0  Some anti-cheat systems, notably FACEIT, block the PawnIO driver while it's installed. If you play FACEIT games, leave this off. To remove it later: Settings > Apps > Installed apps > PawnIO > Uninstall.", 9f, Theme.Warn), 10);
+            Action upd = () =>
+            {
+                bool inst = CpuTemp.Installed, en = CpuTemp.Enabled; sw.SetInstant(en && inst);
+                double t = en && inst ? CpuTemp.Read() : double.NaN;
+                st.Text = !inst ? "PawnIO is not installed." : !en ? "PawnIO is installed but GameBoost isn't using it." : double.IsNaN(t) ? "Not reading yet: " + CpuTemp.Error : "\u2714 Reading your CPU sensor: " + t.ToString("0.0") + " °C";
+                st.ForeColor = en && inst && !double.IsNaN(t) ? Theme.Accent : Theme.Dim; c.Relayout();
+            };
+            sw.Toggled += (o, e) =>
+            {
+                if (!sw.Checked) { Settings.Set("cpuDriver", 0); CpuTemp.Reset(); upd(); Notify("Accurate CPU temperature off", Theme.Dim); return; }
+                if (!CpuTemp.Installed)
+                {
+                    var r = MessageBox.Show(this, "This installs PawnIO, a signed kernel driver, so GameBoost can read your CPU's temperature sensor.\n\n\u2022 Read-only: GameBoost only reads the temperature\n\u2022 Some anti-cheat (notably FACEIT) blocks games while PawnIO is installed\n\u2022 You can uninstall it anytime from Settings > Apps\n\nPawnIO's own installer will open next. Continue?", "GameBoost: install PawnIO", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+                    if (r != DialogResult.Yes) { sw.SetInstant(false); return; }
+                    Cursor = Cursors.WaitCursor; string err = CpuTemp.Install(); Cursor = Cursors.Default;
+                    if (err != null) { sw.SetInstant(false); Notify("PawnIO wasn't installed: " + err, Theme.Warn); upd(); return; }
+                }
+                Settings.Set("cpuDriver", 1); CpuTemp.Reset(); upd();
+                if (!double.IsNaN(CpuTemp.Read())) Notify("Accurate CPU temperature on", Theme.Accent);
+                else Notify("PawnIO installed, but the reading failed: " + CpuTemp.Error, Theme.Warn);
+            };
+            upd();
             return c;
         }
 
@@ -132,7 +171,7 @@ namespace GameBoost
                         int glim = hw != null ? hw.GpuTempLimit : 90;
                         if (double.IsNaN(gt)) { cGpuT.Override = "N/A"; cGpuT.Set(0, "Not reported"); } else { cGpuT.Override = null; cGpuT.Col = TempCol(gt, glim - 10, glim - 3); cGpuT.Set((float)gt, "Limit " + glim + " °C"); }
                         if (double.IsNaN(fs)) { cFanNow.Override = "N/A"; cFanNow.Set(0, "Not reported"); } else { cFanNow.Override = null; cFanNow.Set((float)fs, fanMode == 0 ? "Auto" : "GameBoost profile"); }
-                        if (double.IsNaN(cpu)) { cCpuT.Override = "N/A"; cCpuT.Set(0, ThermalZone.Stuck ? "Sensor stuck (fake reading)" : "Not reported by Windows"); } else { cCpuT.Override = null; cCpuT.Set((float)cpu, "Board sensor"); }
+                        if (double.IsNaN(cpu)) { cCpuT.Override = "N/A"; cCpuT.Set(0, CpuTemp.Enabled ? CpuTemp.Error : "Turn on accurate CPU temp below"); } else { cCpuT.Override = null; cCpuT.Col = TempCol(cpu, (hw != null ? hw.CpuTempLimit : 95) - 12, (hw != null ? hw.CpuTempLimit : 95) - 3); cCpuT.Set((float)cpu, ThermalZone.FromDriver ? "CPU sensor (exact)" : "Board sensor"); }
                         if (diskTemps.Count == 0) { cDiskT.Override = "N/A"; cDiskT.Set(0, "Not reported"); } else { double t = diskTemps.Max(x => x[0]); cDiskT.Override = null; cDiskT.Col = TempCol(t, 60, 70); cDiskT.Set((float)t, t >= 70 ? "Hot" : "Normal"); }
                         if (msg != null && fanStatus != null) { fanStatus.Text = msg; fanStatus.ForeColor = mc; }
                         if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0);

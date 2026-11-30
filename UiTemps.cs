@@ -61,8 +61,8 @@ namespace GameBoost
                 tGpu.Override = null; tGpu.Col = TempCol(gt, glim - 10, glim - 3);
                 tGpu.Set((float)gt, (gt >= glim - 3 ? "Near limit (" + glim + " °C)!" : gt >= glim - 10 ? "Warm · limit " + glim + " °C" : gu >= 50 ? "Normal under load · limit " + glim + " °C" : "Normal · limit " + glim + " °C") + (double.IsNaN(pw) ? "" : "  ·  " + pw.ToString("0") + " W"));
             }
-            if (double.IsNaN(cpu)) { tCpu.Override = "N/A"; tCpu.Set(0, ThermalZone.Stuck ? "Board sensor stuck at " + ThermalZone.StuckValue.ToString("0") + " °C (fake)" : "Not reported by Windows"); }
-            else { tCpu.Override = null; tCpu.Col = TempCol(cpu, clim - 12, clim - 3); tCpu.Set((float)cpu, "Board sensor · limit " + clim + " °C"); }
+            if (double.IsNaN(cpu)) { tCpu.Override = "N/A"; tCpu.Set(0, "Turn on accurate CPU temp on the Cooling page"); }
+            else { tCpu.Override = null; tCpu.Col = TempCol(cpu, clim - 12, clim - 3); tCpu.Set((float)cpu, (ThermalZone.FromDriver ? "CPU sensor" : "Board sensor") + " · limit " + clim + " °C"); }
             if (diskTemps.Count == 0) { tDisk.Override = "N/A"; tDisk.Set(0, "Drive didn't report a temperature"); }
             else
             {

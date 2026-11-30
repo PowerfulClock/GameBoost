@@ -1,0 +1,2 @@
+#!/bin/bash
+cd /home/claude/src && mcs -target:winexe -platform:x64 -optimize+ -win32res:app.res -sdk:4.5 -resource:res/IntelMSR.bin,IntelMSR.bin -resource:res/AMDFamily17.bin,AMDFamily17.bin -resource:res/PawnIO_setup.exe,PawnIO_setup.exe -resource:res/COPYING,PawnIO-modules-LICENSE.txt -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.ServiceProcess.dll -r:System.Management.dll -r:Microsoft.VisualBasic.dll -out:../out/GameBoost.exe *.cs 2>&1 | grep -E "error|succeeded"
