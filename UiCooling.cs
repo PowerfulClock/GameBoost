@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = 30; DateTime fanSetAt = DateTime.MinValue; bool fanStopWarned, cardMinLogged, idleStop, cardKeepsSpinning; DateTime idleSpinSince = DateTime.MinValue; bool fanStopOn = Settings.GetInt("gpuFanStop", 1) == 1; const int STOP_BELOW = 50, RESUME_AT = 55; int lastRpm = -1, rpmFlips; DateTime rpmFlipWin = DateTime.Now; int lastWant = -1;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = 30; DateTime fanSetAt = DateTime.MinValue; bool fanStopWarned, cardMinLogged, idleStop, cardKeepsSpinning = Settings.GetInt("cardNoIdleStop", 0) == 1; DateTime idleSpinSince = DateTime.MinValue; bool fanStopOn = Settings.GetInt("gpuFanStop", 1) == 1; const int STOP_BELOW = 50, RESUME_AT = 55; int lastRpm = -1, rpmFlips; DateTime rpmFlipWin = DateTime.Now; int lastWant = -1;
         bool rawLogged; double lastHot = double.NaN, lastVram = double.NaN;
         // Extra fan demand from the hidden sensors, roughly matching what card firmware protects
         static int HiddenLevel(double hot, double vram)
@@ -82,7 +82,7 @@ namespace GameBoost
                 var frow = new Panel { Height = 34, BackColor = Theme.Card };
                 var flbl = new Label { Text = "Let the fans stop when the GPU is cool (below " + STOP_BELOW + " °C, back on at " + RESUME_AT + " °C). Less wear, silent at idle", Font = Theme.F(10f, true), ForeColor = Theme.Fg, AutoSize = true, Location = new Point(0, 7), BackColor = Theme.Card };
                 frow.Controls.Add(flbl); frow.Controls.Add(fsw); frow.Resize += (o, e) => fsw.Location = new Point(frow.Width - 56, 2);
-                fsw.Toggled += (o, e) => { fanStopOn = fsw.Checked; cardKeepsSpinning = false; Settings.Set("gpuFanStop", fanStopOn ? 1 : 0); idleStop = false; fanApplied = -2; GpuPreview(); FanTick(); };
+                fsw.Toggled += (o, e) => { fanStopOn = fsw.Checked; cardKeepsSpinning = false; Settings.Set("cardNoIdleStop", 0); Settings.Set("gpuFanStop", fanStopOn ? 1 : 0); idleStop = false; fanApplied = -2; GpuPreview(); FanTick(); };
                 c.AddRow(frow, 12); c.Resize += (o, e) => { frow.Left = 22; frow.Width = c.Width - 44; };
             }
             c.AddRow(Wrap("FIXED SPEED  (always spins at this speed; fan stop doesn't apply)", 8f, Theme.Dim, true), 12);
@@ -317,13 +317,13 @@ namespace GameBoost
                         bool spinning = rpm >= 0 ? rpm > 0 : !double.IsNaN(fs) && fs >= 1;
                         if (!spinning) idleSpinSince = DateTime.MinValue; else if (idleSpinSince == DateTime.MinValue) idleSpinSince = DateTime.Now;
                         double spunFor = idleSpinSince == DateTime.MinValue ? 0 : (DateTime.Now - idleSpinSince).TotalSeconds;
-                        if (spunFor > 90)
+                        if (spunFor > 30)
                         {
-                            cardKeepsSpinning = true; idleStop = false; idleSpinSince = DateTime.MinValue; fanSetAt = DateTime.Now;
+                            cardKeepsSpinning = true; Settings.Set("cardNoIdleStop", 1); idleStop = false; idleSpinSince = DateTime.MinValue; fanSetAt = DateTime.Now;
                             Log("The card's own idle mode kept the fans at " + fs + "% instead of stopping them, so GameBoost's curve now applies at idle too.");
                             want = Math.Max(gpuFanMin, fanMode == 5 ? CurveLevel(gpuCustom, gt) : CurveLevel(ThermalLimits.Curve(fanMode, true), gt));
                         }
-                        else msg = spinning ? "GPU is cool (" + gt.ToString("0") + " °C): the card is in control and running its fans at " + fs + "% (its own setting, not the graph). If they don't stop within " + (int)Math.Max(1, 90 - spunFor) + " s, GameBoost's curve takes over."
+                        else msg = spinning ? "GPU is cool (" + gt.ToString("0") + " °C): the card is in control and running its fans at " + fs + "% (its own setting, not the graph). If they don't stop within " + (int)Math.Max(1, 30 - spunFor) + " s, GameBoost's curve takes over."
                                             : "Fan stop: GPU is cool (" + gt.ToString("0") + " °C), fans are stopped. GameBoost's curve takes over at " + RESUME_AT + " °C.";
                     }
                     else { readFails = 0; if (idleStop) { idleStop = false; fanSetAt = DateTime.Now; Log("GPU at " + gt.ToString("0") + " °C: GameBoost fan curve active again."); } want = Math.Max(gpuFanMin, fanMode == 4 ? fanFixed : CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }

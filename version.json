@@ -1,8 +1,8 @@
 {
-  "version": "9.2",
+  "version": "9.3",
   "date": "2026-11-30",
-  "notes": "Fix: GPU fans running at the card's own idle speed (e.g. 47%) instead of the graph when cool. If the card's idle mode doesn't actually stop the fans within 90 seconds, GameBoost's curve takes over at idle too. The Cooling page now says clearly when the card, not GameBoost, is setting the speed.",
+  "notes": "GPU idle fans: if the card's own idle mode keeps its fans running, GameBoost now takes over after 30 seconds (was 90) and remembers it for your card, so after the first time it applies immediately on every start. On cards like yours, the lowest curve speed lets the fans stop.",
   "size": 3859968,
-  "sha256": "59b383b7898b4a83f4224e4e3a50aeb0112ab4af9079512d8507dd99d3ba3370",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.2.exe"
+  "sha256": "b9859b2912b0b9554d6f7b482dd2bc93f6735646dee9f0b0dbefb066054e2cb9",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.3.exe"
 }
