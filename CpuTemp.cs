@@ -16,7 +16,7 @@ namespace GameBoost
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(SafeFileHandle h, uint code, byte[] inB, uint inS, byte[] outB, uint outS, out uint ret, IntPtr ov);
         const uint DEV = 41394u << 16, LOAD = DEV | (0x821u << 2), EXEC = DEV | (0x841u << 2);
 
-        static SafeFileHandle h; static bool tried, isAmd; static float tjMax = 100, offset; static object lk = new object();
+        static SafeFileHandle h; static bool tried, isAmd; static float tjMax = 100, offset; public static float TjMax { get { return tjMax; } } static object lk = new object();
         public static string Error = "";
 
         public static bool Enabled { get { return Settings.GetInt("cpuDriver", 0) == 1; } }

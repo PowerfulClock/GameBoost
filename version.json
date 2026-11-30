@@ -1,8 +1,8 @@
 {
-  "version": "6.8",
+  "version": "6.9",
   "date": "2026-11-30",
-  "notes": "Fan curve graph is now always visible as a preview of the active setting (Quiet, Balanced, Performance, Fixed; Auto shows a note), for GPU fans and every CPU/case fan. Points can only be dragged in the Custom setting.",
-  "size": 3805696,
-  "sha256": "c25450d789182af750cca054f20523d52338b4a1a66d7d3c31af11aca48ad128",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.8.exe"
+  "notes": "Fan profiles are now tuned to YOUR hardware: GameBoost reads your GPU's own thermal target from the driver and your CPU's temperature limit, and builds Quiet/Balanced/Performance so fans hit 100% before throttling (e.g. 80/75/70 \u00b0C on a GPU with an 83 \u00b0C target). Every setting, including Custom and Fixed, forces 100% at the GPU's target or ~8 \u00b0C under the CPU limit, and immediately if the GPU reports heat throttling.",
+  "size": 3810304,
+  "sha256": "802544869a57748a3be8fff8668c507efe25e6292b3c7ede3e06346cb45e6e01",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.9.exe"
 }

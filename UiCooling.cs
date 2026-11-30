@@ -12,6 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
+        DateTime thermalUntil = DateTime.MinValue;
         int fanMode; int fanFixed = 60; int fanApplied = -2; System.Windows.Forms.Timer fanTimer; bool fanBusy;
         FlowLayoutPanel coolFlow; StatCard cGpuT, cFanNow, cCpuT, cDiskT; Label fanStatus; List<PresetTile> fanTiles = new List<PresetTile>(); ModernSlider fanSlider;
         static readonly int[][][] Curves = {
@@ -71,9 +72,10 @@ namespace GameBoost
             fanSlider = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false }; fanFixed = Math.Max(30, Math.Min(100, Settings.GetInt("fanFixed", 60))); fanSlider.SetInstant(fanFixed); fanTiles[4].Gain = fanFixed + "%";
             fanSlider.ValueChanged += (o, e) => { fanFixed = fanSlider.Value; Settings.Set("fanFixed", fanFixed); GpuPreview(); fanTiles[4].Gain = fanFixed + "%"; fanTiles[4].Invalidate(); if (fanMode == 4) { fanApplied = -2; FanTick(); } };
             c.AddRow(fanSlider, 4);
+            c.AddRow(Wrap(TuneText(true), 9f, Theme.Accent), 10);
             c.AddRow(Wrap("FAN CURVE  (shows the active profile; pick Custom to drag the points. Red = below the 30% floor, orange = emergency 100% zone)", 8f, Theme.Dim, true), 14);
-            gpuCurve = new CurveEditor { Col = Theme.Blue, Limit = hw != null ? hw.GpuTempLimit : 88 };
-            gpuCustom = CurveEditor.Parse(Settings.Get("gpuCurve", ""), Curves[2]);
+            gpuCurve = new CurveEditor { Col = Theme.Blue, Limit = ThermalLimits.Emergency(true) };
+            gpuCustom = CurveEditor.Parse(Settings.Get("gpuCurve", ""), ThermalLimits.Curve(2, true));
             gpuCurve.CurveChanged += (o, e) => { gpuCustom = gpuCurve.Points.Select(x => new[] { x[0], x[1] }).ToArray(); Settings.Set("gpuCurve", CurveEditor.Serialize(gpuCustom)); fanApplied = -2; FanTick(); };
             c.AddRow(gpuCurve, 6); c.Resize += (o, e) => { gpuCurve.Left = 22; gpuCurve.Width = c.Width - 44; };
             fanStatus = Wrap("Auto: the card controls its own fans.", 9.5f, Theme.Dim); c.AddRow(fanStatus, 12);
@@ -137,6 +139,7 @@ namespace GameBoost
             mbCh = MbFan.Read(); int n = mbCh.Count; mbMode = new int[n]; mbFix = new int[n]; mbSrc = new int[n]; mbLive.Clear();
             c.AddRow(Wrap("Controller: " + MbFan.ChipNames + "   ·   " + n + " fan headers. Header numbers follow the chip, not the labels on your board; use Identify (spins that fan to 100% for 5 s) to find which is which. Profiles run while GameBoost is open; closing it hands every fan back to the BIOS.", 9.5f, Theme.Dim), 8);
             c.AddRow(Wrap("Safety: under GameBoost's control fans never go below 30%. If the CPU or GPU gets within 3 °C of its limit, every fan goes to 100%. If a temperature can't be read, that fan goes back to BIOS control.", 8.5f, Theme.Dim), 6);
+            c.AddRow(Wrap(TuneText(false), 9f, Theme.Accent), 8);
             string[] modes = { "Auto (BIOS)", "Quiet", "Balanced", "Performance", "Fixed speed", "Custom curve" }; mbCurves.Clear(); mbCustom.Clear();
             for (int i = 0; i < n; i++)
             {
@@ -151,7 +154,7 @@ namespace GameBoost
                 cs.Items.AddRange(new object[] { "Follow CPU temp", "Follow GPU temp" }); cs.SelectedIndex = mbSrc[i];
                 var sl = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false, Width = 200 }; sl.SetInstant(mbFix[i]);
                 var id = new ModernButton("Identify", 100) { Height = 32 };
-                var ce = new CurveEditor { Col = Theme.Pink, Location = new Point(10, 92), Height = 210, TempLabel = mbSrc[i] == 1 ? "GPU temperature" : "CPU temperature", Limit = mbSrc[i] == 1 ? (hw != null ? hw.GpuTempLimit : 88) : (hw != null ? hw.CpuTempLimit : 95) };
+                var ce = new CurveEditor { Col = Theme.Pink, Location = new Point(10, 92), Height = 210, TempLabel = mbSrc[i] == 1 ? "GPU temperature" : "CPU temperature", Limit = ThermalLimits.Emergency(mbSrc[i] == 1) };
                 var cust = CurveEditor.Parse(Settings.Get("mb" + i + "curve", ""), new[] { new[] { 45, 30 }, new[] { 60, 40 }, new[] { 70, 55 }, new[] { 80, 75 }, new[] { 88, 100 } });
                 mbCustom.Add(cust); ce.SetPoints(cust); mbCurves.Add(ce);
                 ce.CurveChanged += (o, e) => { mbCustom[k] = ce.Points.Select(x => new[] { x[0], x[1] }).ToArray(); Settings.Set("mb" + k + "curve", CurveEditor.Serialize(mbCustom[k])); FanTick(); };
@@ -160,12 +163,12 @@ namespace GameBoost
                 {
                     cs.Visible = mbMode[k] >= 1 && mbMode[k] <= 3 || mbMode[k] == 5; sl.Visible = mbMode[k] == 4;
                     int m = mbMode[k]; ce.ReadOnly = m != 5; ce.Message = m == 0 ? "Auto: your BIOS is controlling this fan with its own curve" : null;
-                    if (m == 5) ce.SetPoints(mbCustom[k]); else if (m >= 1 && m <= 3) ce.SetPoints(mbSrc[k] == 0 ? Shift(Curves[m], 10) : Curves[m]); else if (m == 4) ce.SetPoints(new[] { new[] { 20, mbFix[k] }, new[] { 100, mbFix[k] } }); else ce.Invalidate();
+                    if (m == 5) ce.SetPoints(mbCustom[k]); else if (m >= 1 && m <= 3) ce.SetPoints(ThermalLimits.Curve(m, mbSrc[k] == 1)); else if (m == 4) ce.SetPoints(new[] { new[] { 20, mbFix[k] }, new[] { 100, mbFix[k] } }); else ce.Invalidate();
                     row.Height = 310; if (mbCard != null) mbCard.Relayout();
                 };
                 row.Resize += (o, e) => { ce.Width = row.Width - 20; id.Location = new Point(row.Width - 112, 10); cm.Location = new Point(row.Width - 262, 14); cs.Location = new Point(row.Width - 262, 52); sl.Location = new Point(row.Width - 322, 48); };
                 cm.SelectedIndexChanged += (o, e) => { mbMode[k] = cm.SelectedIndex; Settings.Set("mb" + k + "mode", mbMode[k]); vis(); if (mbMode[k] == 0) MbFan.Set(mbCh[k], -1); FanTick(); };
-                cs.SelectedIndexChanged += (o, e) => { mbSrc[k] = cs.SelectedIndex; Settings.Set("mb" + k + "src", mbSrc[k]); vis(); ce.TempLabel = mbSrc[k] == 1 ? "GPU temperature" : "CPU temperature"; ce.Limit = mbSrc[k] == 1 ? (hw != null ? hw.GpuTempLimit : 88) : (hw != null ? hw.CpuTempLimit : 95); ce.Invalidate(); FanTick(); };
+                cs.SelectedIndexChanged += (o, e) => { mbSrc[k] = cs.SelectedIndex; Settings.Set("mb" + k + "src", mbSrc[k]); vis(); ce.TempLabel = mbSrc[k] == 1 ? "GPU temperature" : "CPU temperature"; ce.Limit = ThermalLimits.Emergency(mbSrc[k] == 1); ce.Invalidate(); FanTick(); };
                 sl.ValueChanged += (o, e) => { mbFix[k] = sl.Value; Settings.Set("mb" + k + "fix", mbFix[k]); vis(); FanTick(); };
                 id.Click += (o, e) =>
                 {
@@ -186,15 +189,21 @@ namespace GameBoost
             nc.Width = coolFlow.ClientSize.Width - 22; nc.Relayout();
         }
 
+        static string TuneText(bool gpu)
+        {
+            ThermalLimits.Load();
+            if (gpu) return "Tuned for your GPU: GPU Boost starts cutting clocks near " + ThermalLimits.GpuTarget + " °C (" + ThermalLimits.GpuSource + "), so fans hit 100% at " + ThermalLimits.FullAt(1, true) + " °C on Quiet, " + ThermalLimits.FullAt(2, true) + " °C on Balanced, " + ThermalLimits.FullAt(3, true) + " °C on Performance. Any setting goes to 100% at " + ThermalLimits.Emergency(true) + " °C or if the card reports heat throttling.";
+            return "Tuned for your CPU (" + (ThermalLimits.CpuName.Length > 0 ? ThermalLimits.CpuName : "CPU") + ", limit " + ThermalLimits.CpuLimit + " °C: " + ThermalLimits.CpuSource + "): CPU-following fans hit 100% at " + ThermalLimits.FullAt(1, false) + " / " + ThermalLimits.FullAt(2, false) + " / " + ThermalLimits.FullAt(3, false) + " °C (Quiet / Balanced / Performance); every fan goes to 100% at " + ThermalLimits.Emergency(false) + " °C CPU or " + ThermalLimits.Emergency(true) + " °C GPU.";
+        }
+
         int MbLevel(int i, double cpuT, double gpuT, int cpuLim, int gpuLim)
         {
             int m = mbMode[i]; if (m == 0) return -1;
-            if ((!double.IsNaN(cpuT) && cpuT >= cpuLim - 3) || (!double.IsNaN(gpuT) && gpuT >= gpuLim - 3)) return 100;
+            if ((!double.IsNaN(cpuT) && cpuT >= ThermalLimits.Emergency(false)) || (!double.IsNaN(gpuT) && gpuT >= ThermalLimits.Emergency(true)) || DateTime.Now < thermalUntil) return 100;
             if (m == 4) return Math.Max(30, mbFix[i]);
             double t = mbSrc[i] == 1 ? gpuT : cpuT; if (double.IsNaN(t)) return -1;
-            if (m == 5) return Math.Max(30, CurveLevel(mbCustom[i], t)); // custom curve uses real temperatures
-            if (mbSrc[i] == 0) t -= 10; // CPUs run ~10 °C hotter than GPUs for the same cooling need
-            return Math.Max(30, CurveLevel(Curves[m], t));
+            if (m == 5) return Math.Max(30, CurveLevel(mbCustom[i], t));
+            return Math.Max(30, CurveLevel(ThermalLimits.Curve(m, mbSrc[i] == 1), t));
         }
 
         StackCard CaseFanCard()
@@ -219,7 +228,7 @@ namespace GameBoost
         {
             if (gpuCurve == null) return; int m = fanMode;
             gpuCurve.ReadOnly = m != 5; gpuCurve.Message = m == 0 ? "Auto: the graphics card is using its own built-in fan curve" : null;
-            if (m == 5) gpuCurve.SetPoints(gpuCustom); else if (m >= 1 && m <= 3) gpuCurve.SetPoints(Curves[m]); else if (m == 4) gpuCurve.SetPoints(new[] { new[] { 20, fanFixed }, new[] { 100, fanFixed } }); else gpuCurve.Invalidate();
+            if (m == 5) gpuCurve.SetPoints(gpuCustom); else if (m >= 1 && m <= 3) gpuCurve.SetPoints(ThermalLimits.Curve(m, true)); else if (m == 4) gpuCurve.SetPoints(new[] { new[] { 20, fanFixed }, new[] { 100, fanFixed } }); else gpuCurve.Invalidate();
         }
 
         static int[][] Shift(int[][] c, int dt) { return c.Select(x => new[] { x[0] + dt, x[1] }).ToArray(); }
@@ -242,12 +251,15 @@ namespace GameBoost
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
+                bool anyCtl = fanMode != 0 || MbActive;
+                if (anyCtl && Nv.Available) { var th = Nv.Throttle(); if (th != null && th.Any(kv => kv.Key.Contains("thermal") && kv.Value.StartsWith("Active")) && !double.IsNaN(gt) && gt >= ThermalLimits.GpuTarget - 8) thermalUntil = DateTime.Now.AddSeconds(30); }
+                bool thermalHit = DateTime.Now < thermalUntil;
                 if (fanMode != 0)
                 {
                     int lim = hw != null ? hw.GpuTempLimit : 88; int want;
                     if (double.IsNaN(gt)) { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; }
-                    else if (gt >= lim - 5) { want = 100; msg = "Emergency: " + gt + " °C, fans forced to 100%."; mc = Color.FromArgb(255, 95, 95); }
-                    else want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : Curves[fanMode], gt));
+                    else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { want = 100; msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
+                    else want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt));
                     if (want != fanApplied)
                     {
                         bool ok = NvFan.Set(want);

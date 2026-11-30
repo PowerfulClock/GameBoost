@@ -1,0 +1,66 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+namespace GameBoost
+{
+    // Per-PC thermal limits used to build fan curves that reach full speed before throttling.
+    static class ThermalLimits
+    {
+        static bool loaded;
+        public static int GpuTarget = 83, GpuSlowdown = 90, CpuLimit = 95; public static string GpuSource = "typical NVIDIA default", CpuName = "", CpuSource = "";
+
+        public static void Load(HwInfo hw = null)
+        {
+            if (loaded && hw == null) return; loaded = true;
+            // GPU: read the card's own targets from the driver
+            try
+            {
+                string exe = Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\nvidia-smi.exe");
+                if (!System.IO.File.Exists(exe)) exe = @"C:\Program Files\NVIDIA Corporation\NVSMI\nvidia-smi.exe";
+                if (System.IO.File.Exists(exe))
+                {
+                    var psi = new ProcessStartInfo(exe, "-q -d TEMPERATURE") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
+                    string o; using (var p = Process.Start(psi)) { o = p.StandardOutput.ReadToEnd(); p.WaitForExit(4000); }
+                    Func<string, int> get = k => { var m = Regex.Match(o, k + @"\s*:\s*(\d+)\s*C"); return m.Success ? int.Parse(m.Groups[1].Value) : 0; };
+                    int tgt = get("GPU Target Temperature"), maxop = get("GPU Max Operating Temp"), slow = get("GPU Slowdown Temp");
+                    if (tgt >= 60 && tgt <= 95) { GpuTarget = tgt; GpuSource = "reported by your card"; }
+                    int lim = maxop >= 70 && maxop <= 100 ? maxop : slow >= 70 && slow <= 105 ? slow : 0;
+                    if (lim > 0) GpuSlowdown = lim;
+                }
+            }
+            catch { }
+            if (hw != null) GpuSlowdown = Math.Min(GpuSlowdown, hw.GpuTempLimit + 2);
+            if (GpuTarget > GpuSlowdown - 3) GpuTarget = GpuSlowdown - 3;
+            // CPU
+            try { using (var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0")) CpuName = Convert.ToString(k.GetValue("ProcessorNameString")).Trim(); } catch { }
+            string n = CpuName;
+            if (n.Contains("X3D")) { CpuLimit = Regex.IsMatch(n, @"\b5\d{3}X3D") ? 90 : 89; CpuSource = "X3D chips run cooler limits"; }
+            else if (Regex.IsMatch(n, @"Ryzen.*\b[79]\d{3}")) { CpuLimit = 95; CpuSource = "Ryzen 7000/9000 limit (95 °C by design)"; }
+            else if (n.Contains("Ryzen")) { CpuLimit = 90; CpuSource = "older Ryzen boosts less above ~75-80 °C"; }
+            else if (n.IndexOf("Ultra", StringComparison.OrdinalIgnoreCase) >= 0) { CpuLimit = 105; CpuSource = "Intel Core Ultra TjMax"; }
+            else { CpuLimit = 100; CpuSource = "Intel TjMax"; }
+            if (CpuTemp.TjMax > 70 && CpuTemp.TjMax <= 115 && !n.Contains("Ryzen")) { CpuLimit = (int)CpuTemp.TjMax; CpuSource = "read from your CPU"; }
+        }
+
+        // Temperature at which each preset hits 100% fan
+        public static int FullAt(int mode, bool gpu)
+        {
+            Load();
+            if (gpu) return GpuTarget - (mode == 1 ? 3 : mode == 2 ? 8 : 13);   // full speed before GPU Boost's thermal target
+            return CpuLimit - (mode == 1 ? 12 : mode == 2 ? 18 : 25);             // well before the CPU's limit
+        }
+        // Any profile is forced to 100% at or above this
+        public static int Emergency(bool gpu) { Load(); return gpu ? GpuTarget : CpuLimit - 8; }
+
+        public static int[][] Curve(int mode, bool gpu)
+        {
+            int f = FullAt(mode, gpu), span = mode == 3 ? 38 : 40, s = f - span;
+            double[] xs = { 0, .4, .65, .85, 1 };
+            int[] ys = mode == 1 ? new[] { 30, 35, 50, 70, 100 } : mode == 2 ? new[] { 35, 45, 60, 78, 100 } : new[] { 45, 60, 75, 90, 100 };
+            return xs.Select((x, i) => new[] { (int)Math.Round(s + x * span), ys[i] }).ToArray();
+        }
+    }
+}

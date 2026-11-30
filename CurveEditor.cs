@@ -55,7 +55,7 @@ namespace GameBoost
             using (var b = new SolidBrush(Theme.Bg)) g.FillRectangle(b, r);
             // unsafe zones
             var minY = ToScreen(0, MinPct).Y; using (var b = new SolidBrush(Color.FromArgb(28, 255, 95, 95))) g.FillRectangle(b, r.X, minY, r.Width, r.Bottom - minY);
-            var limX = ToScreen(Limit - 3, 0).X; if (limX < r.Right) using (var b = new SolidBrush(Color.FromArgb(32, Theme.Warn))) g.FillRectangle(b, limX, r.Y, r.Right - limX, r.Height);
+            var limX = ToScreen(Limit, 0).X; if (limX < r.Right) using (var b = new SolidBrush(Color.FromArgb(32, Theme.Warn))) g.FillRectangle(b, limX, r.Y, r.Right - limX, r.Height);
             // grid notches
             using (var pen = new Pen(Theme.Line) { DashStyle = DashStyle.Dot }) using (var f = Theme.F(7.5f)) using (var b = new SolidBrush(Theme.Dim))
             {
