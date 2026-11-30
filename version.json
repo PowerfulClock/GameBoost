@@ -1,8 +1,8 @@
 {
-  "version": "8.3",
+  "version": "8.4",
   "date": "2026-11-30",
-  "notes": "Fix: dropdown lists closing right after opening. The performance overlay was forcing itself on top 10 times a second, which closes any open dropdown; it now stays on top without interfering (and never while you're using GameBoost). The game list also no longer rebuilds itself while open.",
-  "size": 3851264,
-  "sha256": "5c1ea1fe637ae91179ca622596ac56b893a40bcac3de790d135a06d5cba3d341",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.3.exe"
+  "notes": "Fix: GPU fans switching off and on at idle. When the card stopped its fans because the requested speed was below its minimum spin speed, GameBoost handed control back to the card, whose fan-stop mode then cycled the fans on and off. GameBoost now learns your card's minimum fan speed (raising it 5% at a time, saved) and keeps following your profile instead of giving up.",
+  "size": 3851776,
+  "sha256": "0cadb006ff5d226d400f1074c0c492fca143205adeb61c29a6198cd482630a3c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.4.exe"
 }

@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak; int lastWant = -1;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = Math.Max(30, Math.Min(60, Settings.GetInt("gpuFanMin", 30))); bool fanStopWarned; int lastWant = -1;
         bool rawLogged; double lastHot = double.NaN, lastVram = double.NaN;
         // Extra fan demand from the hidden sensors, roughly matching what card firmware protects
         static int HiddenLevel(double hot, double vram)
@@ -284,15 +284,21 @@ namespace GameBoost
                     int lim = hw != null ? hw.GpuTempLimit : 88; int want;
                     if (double.IsNaN(gt)) { readFails++; if (readFails < 3 && fanApplied >= 0) { want = fanApplied; msg = "Temperature read skipped, holding " + fanApplied + "%."; } else { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; } }
                     else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { readFails = 0; want = 100; if (lastWant != 100) Log("Fans to 100%: " + (thermalHit ? "confirmed GPU throttling" : "GPU at " + gt + " °C (guard " + ThermalLimits.Emergency(true) + " °C)")); msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
-                    else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
+                    else { readFails = 0; want = Math.Max(gpuFanMin, fanMode == 4 ? fanFixed : CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
                     // Smooth: rise right away, but come down at most 4% per check so fans don't pulse up and down
                     if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
                     lastWant = want;
                     // Fans reporting 0% while GameBoost has them on manual: re-apply, then hand back to the card if it refuses
                     if (!double.IsNaN(fs) && fs < 1 && fanApplied >= 30) zeroStreak++; else zeroStreak = 0;
-                    if (zeroStreak == 2) { NvFan.Set(fanApplied); Log("GPU fans read 0% while set to " + fanApplied + "%. Re-applied."); }
-                    if (zeroStreak >= 5) { NvFan.Set(-1); fanApplied = -1; fanMode = 0; zeroStreak = 0; Log("GPU fans stayed at 0% under manual control, so control went back to the card (Auto)."); msg = "The card didn't accept manual fan control, so it's back on Auto."; mc = Theme.Warn; }
+                    // Fans read 0% under manual control = the level is below this card's minimum spin speed, so the card stops them
+                    // (and its zero-RPM mode then cycles them on/off). Raise the floor and remember it for this card; never give up control.
+                    if (zeroStreak == 2)
+                    {
+                        if (gpuFanMin < 60) { gpuFanMin += 5; Settings.Set("gpuFanMin", gpuFanMin); Log("GPU fans stopped at " + fanApplied + "%: below this card's minimum spin speed. Minimum raised to " + gpuFanMin + "%."); want = Math.Max(want, gpuFanMin); NvFan.Set(want); fanApplied = want; }
+                        zeroStreak = 0;
+                        if (gpuFanMin >= 60 && !fanStopWarned) { fanStopWarned = true; Log("This card keeps stopping its fans at idle even at 60%. Its firmware forces fan-stop; GameBoost will keep re-applying your profile."); }
+                    }
                     // Fans much faster than GameBoost asked for? Something else is overriding them.
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     if (overrideStreak == 3)
