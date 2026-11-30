@@ -10,7 +10,6 @@ namespace GameBoost
 
         void RestoreSettings()
         {
-            if (StartHidden) { WindowState = FormWindowState.Minimized; }
             // Overlay
             if (Settings.GetInt("overlay", 0) == 1 && overlay == null) { tOverlay.SetInstant(true); ToggleOverlay(); }
             // GPU overclock (skipped if the last restore never finished, e.g. it crashed the driver)
@@ -42,12 +41,7 @@ namespace GameBoost
             if (Settings.Get("autostartAsked") == null && !StartHidden)
             {
                 Settings.Set("autostartAsked", 1);
-                Anim.Delay(1200, () =>
-                {
-                    var r = MessageBox.Show(this, "Start GameBoost automatically when you sign in to Windows?\n\nIt opens minimized in low-power mode and re-applies your saved overlay, fan profile and GPU overclock. You can change this anytime on the Performance page.", "GameBoost", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                    if (r == DialogResult.Yes) { var e = AutoStart.Enable(); if (e == null) { Settings.Set("autostart", 1); Notify("GameBoost will start with Windows", Theme.Accent); } else Notify("Couldn't set up startup: " + e, Theme.Warn); }
-                    else Settings.Set("autostart", 0);
-                });
+                Notify("Tip: turn on 'Start GameBoost with Windows' on the Performance page", Theme.Blue);
             }
         }
         bool hwIsNvidiaGuess() { return System.IO.File.Exists(Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\nvapi64.dll")); }

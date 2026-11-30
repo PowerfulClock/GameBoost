@@ -104,7 +104,7 @@ namespace GameBoost
 
         void FanTick()
         {
-            if (fanBusy) return; fanBusy = true;
+            if (fanBusy || (fanMode == 0 && (lowPower || !deferredDone))) return; fanBusy = true;
             new Thread(() =>
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;

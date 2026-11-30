@@ -32,8 +32,7 @@ namespace GameBoost
             {
                 SetEco(me, false);
                 try { me.PriorityClass = ProcessPriorityClass.Normal; } catch { }
-                timer.Start(); if (tempTimer != null) tempTimer.Start();
-                RefreshData(); PollTemps();
+                if (deferredDone) { timer.Start(); if (tempTimer != null) tempTimer.Start(); RefreshData(); PollTemps(); }
             }
         }
 

@@ -23,9 +23,10 @@ namespace GameBoost
             tFan = new StatCard("GPU fan", Theme.Blue) { suffix = "%" };
             foreach (var c in new[] { tGpu, tCpu, tDisk, tFan }) { c.Override = "--"; dash.Controls.Add(c); }
             dash.Controls.Add(tempHdr);
-            tempTimer = new System.Windows.Forms.Timer { Interval = 3000 }; tempTimer.Tick += (s, e) => PollTemps(); tempTimer.Start();
-            PollTemps();
+            tempTimer = new System.Windows.Forms.Timer { Interval = 3000 }; tempTimer.Tick += (s, e) => PollTemps();
         }
+
+        void StartTemps() { if (!lowPower) tempTimer.Start(); PollTemps(); }
 
         void LayoutTemps(int w, int y)
         {

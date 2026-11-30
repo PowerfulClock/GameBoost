@@ -40,11 +40,11 @@ namespace GameBoost
             }
             catch (Exception ex) { output = ex.Message; return -1; }
         }
-        public static bool IsOn() { string o; return Run("/Query /TN " + Task + " /XML", out o) == 0 && o.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) >= 0; }
+        public static bool IsOn() { string o; return Run("/Query /TN " + Task + " /V /FO LIST", out o) == 0 && o.IndexOf(System.IO.Path.GetFileName(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase) >= 0; }
         public static bool Exists() { string o; return Run("/Query /TN " + Task, out o) == 0; }
         public static string Enable()
         {
-            string o; int c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0000:15 /TR \"\\\"" + Application.ExecutablePath + "\\\" --startup\"", out o);
+            string o; int c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0001:00 /TR \"\\\"" + Application.ExecutablePath + "\\\" --startup\"", out o);
             return c == 0 ? null : o.Trim();
         }
         public static void Disable() { string o; Run("/Delete /F /TN " + Task, out o); }

@@ -443,9 +443,19 @@ namespace GameBoost
 
             GamingMode.RecoverFromCrash(Log);
             mon.Sample();
-            timer = new Timer { Interval = 1500 }; timer.Tick += (s, e) => RefreshData(); timer.Start();
+            timer = new Timer { Interval = 1500 }; timer.Tick += (s, e) => { if (deferredDone && !lowPower) RefreshData(); }; timer.Start();
             FormClosing += (s, e) => { if (fanMode != 0) NvFan.Set(-1); if (!restartingForUpdate && scanType != 0 && MessageBox.Show(this, "A virus scan is still running. It will keep running in Windows after GameBoost closes. Close anyway?", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) { e.Cancel = true; return; } if (powerChanged) NvOc.SetPower(powerDefault); if (gCore != 0 || gMem != 0) { NvOc.SetDelta(NvOc.DOM_CORE, 0); NvOc.SetDelta(NvOc.DOM_MEM, 0); } if (session != null) session.Stop(); if (GamingMode.Active) GamingMode.Disable(Log); if (FpsTracker.Running) FpsTracker.Stop(); };
-            Shown += (s, e) => { Updater.CleanupOld(); StartUpdateWatch(); RestoreSettings(); LayoutPages(); ShowPage(0); RefreshData(); StartDetect(); Anim.Tween(0, 1, 350, v => Opacity = v); };
+            Shown += (s, e) =>
+            {
+                Updater.CleanupOld(); LayoutPages(); ShowPage(0);
+                if (StartHidden)
+                {   // quiet startup: minimal work now, the rest once you open the window (or after 2 minutes)
+                    Opacity = 1; quiet = true; RestoreSettings();
+                    Anim.Delay(120000, DeferredInit);
+                }
+                else { RestoreSettings(); DeferredInit(); Anim.Tween(0, 1, 350, v => Opacity = v); }
+            };
+            Resize += (s, e) => { if (WindowState != FormWindowState.Minimized && !deferredDone) { quiet = false; DeferredInit(); } };
             Opacity = 0;
             Resize += (s, e) => SetLowPower(WindowState == FormWindowState.Minimized);
         }
@@ -489,7 +499,13 @@ namespace GameBoost
             if (i == 4) LoadSecurity();
         }
 
-        void Notify(string s, Color? c = null) { toast.Show(host, s, c); Log(s); }
+        bool quiet, deferredDone;
+        void DeferredInit()
+        {
+            if (deferredDone) return; deferredDone = true;
+            StartUpdateWatch(); RefreshData(); StartDetect(); StartTemps();
+        }
+        void Notify(string s, Color? c = null) { if (!quiet && WindowState != FormWindowState.Minimized) toast.Show(host, s, c); Log(s); }
         void Log(string s) { if (logBox != null) logBox.AppendText(DateTime.Now.ToString("HH:mm:ss") + "   " + s + "\r\n"); }
         Panel NewPage() { return new Panel { BackColor = Theme.Bg, AutoScroll = false }; }
         Label L(string t, float size, Color c, bool bold = false) { return new Label { Text = t, Font = Theme.F(size, bold), ForeColor = c, AutoSize = true, BackColor = Color.Transparent }; }
@@ -803,9 +819,20 @@ namespace GameBoost
             // Require administrator: relaunch elevated if needed
             if (!new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
             {
-                try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, string.Join(" ", Environment.GetCommandLineArgs().Skip(1))) { Verb = "runas", UseShellExecute = true }); }
+                if (Environment.GetCommandLineArgs().Contains("--elevated")) { MessageBox.Show("GameBoost couldn't get administrator rights. Right-click it and choose 'Run as administrator'.", "GameBoost"); return; }
+                try { Process.Start(new ProcessStartInfo(Application.ExecutablePath, string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Concat(new[] { "--elevated" }))) { Verb = "runas", UseShellExecute = true }); }
                 catch { MessageBox.Show("GameBoost needs administrator access to manage performance, GPU and security settings.\n\nRight-click GameBoost.exe and choose 'Run as administrator', or click Yes when Windows asks.", "GameBoost", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                 return;
+            }
+            bool startup = Environment.GetCommandLineArgs().Contains("--startup");
+            bool created; var mutex = new System.Threading.Mutex(true, "GameBoost_SingleInstance", out created);
+            if (!created) return; // already running
+            if (startup)
+            {
+                UpdateInfo su = null; var sth = new System.Threading.Thread(() => su = Updater.Check()) { IsBackground = true }; sth.Start(); sth.Join(10000);
+                if (su != null) { try { var f = Updater.Download(su, (a1, b1) => { }); Updater.InstallAndRestart(f); return; } catch { } }
+                var m0 = new MainForm { StartHidden = true, WindowState = FormWindowState.Minimized };
+                Application.Run(m0); GC.KeepAlive(mutex); return;
             }
             var splash = new Splash(); splash.Show();
             var sw = Stopwatch.StartNew();
@@ -814,10 +841,9 @@ namespace GameBoost
             pump(250);
             // First launch after installing from a zip: jump straight to the newest version
             string marker = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "installed_" + Updater.Current + ".txt");
-            if (!System.IO.File.Exists(marker))
+            if (true) // always install the newest version before starting
             {
-                try { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(marker)); System.IO.File.WriteAllText(marker, DateTime.Now.ToString("o")); } catch { }
-                splash.Step("Checking for the latest version...", .1f); pump(100);
+                splash.Step("Checking for updates...", .1f); pump(100);
                 UpdateInfo u = null; var th = new System.Threading.Thread(() => u = Updater.Check()) { IsBackground = true }; th.Start();
                 var sw0 = Stopwatch.StartNew(); while (th.IsAlive && sw0.ElapsedMilliseconds < 8000) { Application.DoEvents(); System.Threading.Thread.Sleep(15); }
                 if (u != null)
