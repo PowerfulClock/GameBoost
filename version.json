@@ -1,8 +1,8 @@
 {
-  "version": "8.1",
+  "version": "8.2",
   "date": "2026-11-30",
-  "notes": "Fix: GPU fans no longer ramp from the hot spot/VRAM sensors (that extra boost was pushing fans to 100%). Fans follow only your selected curve again. Hot spot/VRAM readings are now sanity-checked against the core temperature and shown for information only. The Cooling page Activity log records the raw GPU sensor values once for diagnosis.",
-  "size": 3849728,
-  "sha256": "61bfa72c2226c46874b004bb0fd9eee7b775f598ea075d8862637eac5e381698",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.1.exe"
+  "notes": "Fixes: GPU fans now stick to your profile. If the driver switches them back to Auto or another speed (after sleep, a game launch or a driver reset), GameBoost notices within 2 seconds and re-applies your setting, and logs it in Activity. Fan control can no longer freeze if one check fails. Also fixes the update check getting blocked after a bad v8.1 upload.",
+  "size": 3850752,
+  "sha256": "ad8210f3f8f1eb449ddf5c35e5a027c0d27e5edc0daea1db5b211932d206d965",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.2.exe"
 }

@@ -108,6 +108,16 @@ namespace GameBoost
             return r;
         }
 
+        // What the driver currently has set for the first fan: mode 0 auto / 1 manual, and level %
+        public static bool Readback(out int mode, out int level)
+        {
+            mode = -1; level = -1; if (!ok) return false;
+            IntPtr b = Read(); if (b == IntPtr.Zero) return false;
+            try { level = Marshal.ReadInt32(b, 44 + 4); mode = Marshal.ReadInt32(b, 44 + 8); return true; }
+            catch { return false; }
+            finally { Marshal.FreeHGlobal(b); }
+        }
+
         // level < 0 = back to automatic (driver/VBIOS curve)
         public static bool Set(int level)
         {

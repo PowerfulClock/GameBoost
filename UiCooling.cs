@@ -255,8 +255,14 @@ namespace GameBoost
 
         void FanTick()
         {
-            if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true;
-            new Thread(() =>
+            if (fanBusy && (DateTime.Now - fanStarted).TotalSeconds > 15) fanBusy = false; // watchdog: a stuck check can't freeze fan control
+            if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true; fanStarted = DateTime.Now;
+            new Thread(() => { try { FanWork(); } catch (Exception ex) { fanBusy = false; Log("Fan check error (recovered): " + ex.Message); } }) { IsBackground = true }.Start();
+        }
+        DateTime fanStarted; int driverResets;
+
+        void FanWork()
+        {
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
@@ -297,6 +303,14 @@ namespace GameBoost
                         Log("GPU fans at " + fs + "% but GameBoost asked for " + fanApplied + "% at " + gt.ToString("0") + " °C" + why + (why.Length > 0 ? "." : running.Count > 0 ? ". Another fan tool is running: " + string.Join(", ", running) + ". Close it or set its fan control to default." : ". The card's firmware or another app is overriding fan control."));
                         msg = "Fans at " + fs + "% but GameBoost asked for " + fanApplied + "%" + (running.Count > 0 ? ": " + string.Join(", ", running) + " is also controlling fans." : why.Length > 0 ? why.Replace(". The", ": the") : ": something else is overriding them (see Activity)."); mc = Theme.Warn;
                     }
+                    if (want >= 0 && want == fanApplied)
+                    {
+                        int mode, lvl; if (NvFan.Readback(out mode, out lvl) && (mode != 1 || Math.Abs(lvl - Math.Max(30, want)) > 2))
+                        {
+                            driverResets++; NvFan.Set(want);
+                            if (driverResets <= 3 || driverResets % 20 == 0) Log("The driver had switched GPU fans to " + (mode != 1 ? "Auto" : lvl + "%") + " instead of " + want + "%. Re-applied" + (driverResets > 3 ? " (" + driverResets + " times so far)" : "") + ".");
+                        }
+                    }
                     if (want != fanApplied)
                     {
                         bool ok = NvFan.Set(want);
@@ -331,7 +345,7 @@ namespace GameBoost
                     }));
                 }
                 catch { fanBusy = false; }
-            }) { IsBackground = true }.Start();
+            }
         }
     }
 }

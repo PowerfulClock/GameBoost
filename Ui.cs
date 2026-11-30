@@ -509,7 +509,7 @@ namespace GameBoost
             StartUpdateWatch(); RefreshData(); StartDetect(); StartTemps();
         }
         void Notify(string s, Color? c = null) { if (!quiet && WindowState != FormWindowState.Minimized) toast.Show(host, s, c); Log(s); }
-        void Log(string s) { if (logBox != null) logBox.AppendText(DateTime.Now.ToString("HH:mm:ss") + "   " + s + "\r\n"); }
+        void Log(string s) { if (logBox == null) return; if (InvokeRequired) { try { BeginInvoke((Action)(() => Log(s))); } catch { } return; } logBox.AppendText(DateTime.Now.ToString("HH:mm:ss") + "   " + s + "\r\n"); }
         Panel NewPage() { return new Panel { BackColor = Theme.Bg, AutoScroll = false }; }
         Label L(string t, float size, Color c, bool bold = false) { return new Label { Text = t, Font = Theme.F(size, bold), ForeColor = c, AutoSize = true, BackColor = Color.Transparent }; }
 
