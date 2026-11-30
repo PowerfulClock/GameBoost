@@ -1,8 +1,8 @@
 {
-  "version": "7.3",
+  "version": "7.4",
   "date": "2026-11-30",
-  "notes": "GameBoost now runs in the background: closing the window sends it to the system tray (next to the clock) so overclock, fan curves, overlay and Gaming Mode stay active. Click the tray icon to open it; right-click for overlay, Gaming Mode and Exit. Startup at sign-in goes straight to the tray. Opening GameBoost.exe again brings up the running copy.",
-  "size": 3840000,
-  "sha256": "c4f82b95b408b69522eb2ec1f3316b07a59941a87c75d6adcb0993c7fd3453be",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.3.exe"
+  "notes": "Fixed GPU fans randomly jumping to 100%: the safety override no longer reacts to NVIDIA's noisy thermal flag. It now only kicks in at the real temperature guard, or when the GPU is confirmed throttling (at its thermal target, busy and losing clocks for 3 checks in a row). A single failed temperature read now holds the current speed instead of switching modes. Every 100% event is logged with the reason in Activity.",
+  "size": 3840512,
+  "sha256": "78874f62388362bbbdf9369634022dd2c75d8d65dd13b698e78ef74594c9c4ce",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.4.exe"
 }

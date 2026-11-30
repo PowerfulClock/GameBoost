@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails; int lastWant = -1;
         int fanMode; int fanFixed = 60; int fanApplied = -2; System.Windows.Forms.Timer fanTimer; bool fanBusy;
         FlowLayoutPanel coolFlow; StatCard cGpuT, cFanNow, cCpuT, cDiskT; Label fanStatus; List<PresetTile> fanTiles = new List<PresetTile>(); ModernSlider fanSlider;
         static readonly int[][][] Curves = {
@@ -252,14 +252,24 @@ namespace GameBoost
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
                 bool anyCtl = fanMode != 0 || MbActive;
-                if (anyCtl && Nv.Available) { var th = Nv.Throttle(); if (th != null && th.Any(kv => kv.Key.Contains("thermal") && kv.Value.StartsWith("Active")) && !double.IsNaN(gt) && gt >= ThermalLimits.GpuTarget - 8) thermalUntil = DateTime.Now.AddSeconds(30); }
+                // Only treat it as real throttling if the GPU is actually at its thermal target, busy, and has lost clocks, 3 checks in a row
+                if (anyCtl && Nv.Available && !double.IsNaN(gt) && gt >= ThermalLimits.GpuTarget - 2)
+                {
+                    var th = Nv.Throttle(); var dd = Nv.Query("utilization.gpu,clocks.sm,clocks.max.sm");
+                    bool flag = th != null && th.Any(kv => kv.Key.Contains("thermal") && kv.Value.StartsWith("Active"));
+                    bool lost = Nv.Num(dd, "utilization.gpu") >= 50 && Nv.Num(dd, "clocks.sm") < Nv.Num(dd, "clocks.max.sm") * 0.92;
+                    thrStreak = flag && lost ? thrStreak + 1 : 0;
+                    if (thrStreak >= 3 && DateTime.Now >= thermalUntil) { thermalUntil = DateTime.Now.AddSeconds(30); Log("Fans to 100%: GPU confirmed thermal throttling at " + gt + " °C"); }
+                }
+                else thrStreak = 0;
                 bool thermalHit = DateTime.Now < thermalUntil;
                 if (fanMode != 0)
                 {
                     int lim = hw != null ? hw.GpuTempLimit : 88; int want;
-                    if (double.IsNaN(gt)) { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; }
-                    else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { want = 100; msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
-                    else want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt));
+                    if (double.IsNaN(gt)) { readFails++; if (readFails < 3 && fanApplied >= 0) { want = fanApplied; msg = "Temperature read skipped, holding " + fanApplied + "%."; } else { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; } }
+                    else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { readFails = 0; want = 100; if (lastWant != 100) Log("Fans to 100%: " + (thermalHit ? "confirmed GPU throttling" : "GPU at " + gt + " °C (guard " + ThermalLimits.Emergency(true) + " °C)")); msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
+                    else { readFails = 0; want = fanMode == 4 ? fanFixed : Math.Max(30, CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
+                    lastWant = want;
                     if (want != fanApplied)
                     {
                         bool ok = NvFan.Set(want);
