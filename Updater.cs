@@ -11,7 +11,7 @@ namespace GameBoost
 
     static class Updater
     {
-        public const string Current = "8.4";
+        public const string Current = "8.5";
         const string Api = "https://api.github.com/repos/PowerfulClock/GameBoost/contents/version.json";
         const string RawApi = "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/version.json";
         static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "update"); } }
@@ -28,8 +28,10 @@ namespace GameBoost
         }
 
         // Returns null when up to date or offline
+        public static string CheckError = "";
         public static UpdateInfo Check()
         {
+            CheckError = "";
             try
             {
                 string json; try { using (var w = Client()) { w.Headers[HttpRequestHeader.Accept] = "application/vnd.github.raw"; json = w.DownloadString(Api); } } catch { using (var w = Client()) json = w.DownloadString(RawApi); }
@@ -41,7 +43,7 @@ namespace GameBoost
                 DateTime pd; if (DateTime.TryParse(J(json, "date"), out pd)) u.Published = pd;
                 return u;
             }
-            catch { return null; }
+            catch (Exception ex) { CheckError = ex.Message; return null; }
         }
 
         // Downloads and verifies; returns path of the new exe, or throws

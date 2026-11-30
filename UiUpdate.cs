@@ -15,24 +15,40 @@ namespace GameBoost
             var page = NewPage(); updFlow = VFlow(); page.Controls.Add(updFlow); return page;
         }
 
-        void CheckForUpdate()
+        DateTime lastCheck = DateTime.MinValue; bool checking; string checkMsg = "";
+        void CheckForUpdate(bool manual = false)
         {
+            if (checking) return; checking = true;
+            if (manual && !updating) { checkMsg = "Checking for updates..."; FillUpdate(); }
             new Thread(() =>
             {
-                var u = Updater.Check(); if (u == null) return;
-                try { BeginInvoke((Action)(() => { if (updating || (upd != null && u.Ver <= upd.Ver)) return; upd = u; ShowUpdateNav(); })); } catch { }
+                var u = Updater.Check(); string err = Updater.CheckError;
+                try
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        checking = false; lastCheck = DateTime.Now;
+                        checkMsg = u != null ? "" : err.Length > 0 ? "Couldn't reach the update server: " + err : "";
+                        if (updating) return;
+                        bool isNew = u != null && (upd == null || u.Ver > upd.Ver);
+                        if (u != null) upd = u;
+                        if (isNew) ShowUpdateNav(); else if (manual || current == pages.Count - 1) FillUpdate();
+                    }));
+                }
+                catch { checking = false; }
             }) { IsBackground = true }.Start();
         }
 
         System.Windows.Forms.Timer updTimer;
         void StartUpdateWatch()
         {
+            EnsureUpdateNav(); FillUpdate();
             CheckForUpdate();
             updTimer = new System.Windows.Forms.Timer { Interval = 5 * 60 * 1000 }; // every 5 minutes
             updTimer.Tick += (s, e) => CheckForUpdate(); updTimer.Start();
         }
 
-        void ShowUpdateNav()
+        void EnsureUpdateNav()
         {
             if (navUpd == null)
             {
@@ -42,15 +58,40 @@ namespace GameBoost
                 // slide in
                 int x = navUpd.Left; navUpd.Left = -200; Anim.Tween(-200, x, 450, v => navUpd.Left = (int)v);
             }
+        }
+
+        void ShowUpdateNav()
+        {
+            EnsureUpdateNav(); navUpd.Text = "Update  •"; navUpd.Invalidate();
             FillUpdate();
             if (Environment.GetCommandLineArgs().Contains("--update-failed") || !Updater.Allowed(upd))
                 Notify("Last update couldn't replace GameBoost.exe" + (Updater.LastError.Length > 0 ? ": " + Updater.LastError : "") + " Try Update now again, or move GameBoost to a folder like Documents.", Theme.Warn);
             else Notify("Update available: v" + upd.Ver + ". Open the Update tab to install", Theme.Accent);
         }
 
+        ModernButton CheckBtn()
+        {
+            var b = new ModernButton(checking ? "Checking..." : "Check for updates", 190, false, "");
+            b.Click += (o, e) => { if (!checking && !updating) CheckForUpdate(true); };
+            return b;
+        }
+
         void FillUpdate()
         {
+            if (updFlow == null || updating) return;
             updFlow.Controls.Clear();
+            if (upd == null)
+            {
+                var k = new StackCard { Glow = Theme.Blue, Margin = new Padding(0, 0, 0, 12) };
+                k.AddRow(Wrap("UPDATES", 8f, Theme.Dim, true), 0);
+                k.AddRow(Wrap(checking ? "Checking..." : checkMsg.StartsWith("Couldn't") ? "Couldn't check" : "✔ You're up to date", 22f, checkMsg.StartsWith("Couldn't") ? Theme.Warn : Theme.Accent, true), 4);
+                k.AddRow(Wrap("Version " + Updater.Current + (lastCheck > DateTime.MinValue ? "   ·   last checked " + lastCheck.ToString("h:mm tt") : "") + "   ·   GameBoost also checks automatically every 5 minutes", 9f, Theme.Dim), 8);
+                if (checkMsg.Length > 0 && !checking) k.AddRow(Wrap(checkMsg, 9f, checkMsg.StartsWith("Couldn't") ? Theme.Warn : Theme.Dim), 8);
+                var r = new FlowLayoutPanel { Height = 44, BackColor = Theme.Card }; var cb = CheckBtn(); cb.Margin = new Padding(0, 4, 0, 0); r.Controls.Add(cb);
+                k.AddRow(r, 16);
+                updFlow.Controls.Add(k); k.Width = updFlow.ClientSize.Width - 22; k.Relayout();
+                return;
+            }
             var c = new StackCard { Glow = Theme.Accent, Margin = new Padding(0, 0, 0, 12) };
             c.AddRow(Wrap("NEW VERSION AVAILABLE", 8f, Theme.Dim, true), 0);
             c.AddRow(Wrap("v" + Updater.Current + "   →   v" + upd.Ver, 22f, Theme.Accent, true), 4);
@@ -60,7 +101,7 @@ namespace GameBoost
             var btn = new ModernButton("Update now", 180, true, "");
             var bar = new ProgressLine { Height = 10, Visible = false };
             var status = Wrap("GameBoost will restart when the update finishes. Any active overclock or Gaming Mode is reset first.", 9f, Theme.Dim);
-            var row = new FlowLayoutPanel { Height = 44, BackColor = Theme.Card }; btn.Margin = new Padding(0, 4, 0, 0); row.Controls.Add(btn);
+            var row = new FlowLayoutPanel { Height = 44, BackColor = Theme.Card }; btn.Margin = new Padding(0, 4, 0, 0); row.Controls.Add(btn); var chk = CheckBtn(); chk.Margin = new Padding(12, 4, 0, 0); row.Controls.Add(chk);
             c.AddRow(row, 18); c.AddRow(bar, 12); c.AddRow(status, 8);
             c.Resize += (o, e) => bar.Width = c.Width - 44;
 
