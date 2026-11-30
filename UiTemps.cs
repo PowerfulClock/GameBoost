@@ -11,7 +11,7 @@ namespace GameBoost
 {
     partial class MainForm
     {
-        StatCard tGpu, tCpu, tDisk, tFan; Label tempHdr; System.Windows.Forms.Timer tempTimer; bool tempBusy; DateTime lastDisk = DateTime.MinValue;
+        StatCard tGpu, tCpu, tDisk, tFan; int fanZeroHot; Label tempHdr; System.Windows.Forms.Timer tempTimer; bool tempBusy; DateTime lastDisk = DateTime.MinValue;
         List<double[]> diskTemps = new List<double[]>(); List<string> diskNames = new List<string>();
 
         void BuildTemps()
@@ -72,7 +72,15 @@ namespace GameBoost
                 tDisk.Set((float)t, nm + (t >= 70 ? "  ·  HOT, may throttle" : t >= 60 ? "  ·  warm" : "  ·  normal") + (diskTemps.Count > 1 ? "  (+" + (diskTemps.Count - 1) + " more)" : ""));
             }
             if (double.IsNaN(fan)) { tFan.Override = "N/A"; tFan.Set(0, Nv.Available ? "Fan speed not reported" : "NVIDIA GPUs only"); }
-            else { tFan.Override = null; tFan.Col = Theme.Blue; tFan.Set((float)fan, fan < 1 ? (gt < 55 ? "Stopped (zero-RPM mode, normal when cool)" : "Not spinning while warm: check fans!") : "Spinning normally"); if (fan < 1 && gt >= 70) tFan.Col = Color.FromArgb(255, 95, 95); }
+            else
+            {
+                tFan.Override = null; tFan.Col = Theme.Blue;
+                // Zero-RPM: cards stop their fans below ~50-60 °C. Only warn if stopped while genuinely hot, 3 readings in a row.
+                fanZeroHot = fan < 1 && gt >= 75 ? fanZeroHot + 1 : 0;
+                string sub = fan >= 1 ? "Spinning normally" : fanZeroHot >= 3 ? "Stopped at " + gt + " °C: check the fans!" : "Stopped (zero-RPM mode: normal until ~60 °C)";
+                if (fanZeroHot >= 3) tFan.Col = Color.FromArgb(255, 95, 95);
+                tFan.Set((float)fan, sub);
+            }
         }
 
         void ReadDiskTemps()

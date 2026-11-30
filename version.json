@@ -1,8 +1,8 @@
 {
-  "version": "7.7",
+  "version": "7.8",
   "date": "2026-11-30",
-  "notes": "Fixed update loop: the updater now closes every other running GameBoost (like the tray copy) before replacing the exe, retries for 30 s if Windows or antivirus is holding the file, and never re-tries the same update more than twice in 30 minutes. If replacing fails, the Update tab tells you why instead of restarting again.",
-  "size": 3845632,
-  "sha256": "96f52a25c5a0f57262f7e1824ed5b6188c1888550dfcea3c0f74b7bf84992fc8",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.7.exe"
+  "notes": "GPU fan fixes: the 'not spinning while warm' warning no longer fires during the card's normal zero-RPM mode (fans stopped below ~60 \u00b0C); it now only warns if the fans are stopped at 75 \u00b0C or more for several readings. Under GameBoost's control the fans can never be set below 30%, and if a card reports 0% anyway GameBoost re-applies the speed or hands control back to the card, logging it in Activity.",
+  "size": 3846144,
+  "sha256": "47ef9aadc7f6918983aaf8a9bc76ddb766cca04daa8a796c35ea6a1961e2ad9c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.8.exe"
 }

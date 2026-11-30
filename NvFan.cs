@@ -54,7 +54,7 @@ namespace GameBoost
                 for (int i = 0; i < n; i++)
                 {
                     int e = 44 + i * ENTRY;
-                    Marshal.WriteInt32(b, e + 4, level < 0 ? 0 : Math.Max(0, Math.Min(100, level)));
+                    Marshal.WriteInt32(b, e + 4, level < 0 ? 0 : Math.Max(30, Math.Min(100, level))); // manual control never below 30%
                     Marshal.WriteInt32(b, e + 8, level < 0 ? 0 : 1); // 0 auto, 1 manual
                 }
                 return setC(gpu, b) == 0;

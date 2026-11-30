@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak; int lastWant = -1;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak; int lastWant = -1;
         int fanMode; int fanFixed = 60; int fanApplied = -2; System.Windows.Forms.Timer fanTimer; bool fanBusy;
         FlowLayoutPanel coolFlow; StatCard cGpuT, cFanNow, cCpuT, cDiskT; Label fanStatus; List<PresetTile> fanTiles = new List<PresetTile>(); ModernSlider fanSlider;
         static readonly int[][][] Curves = {
@@ -273,6 +273,10 @@ namespace GameBoost
                     if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
                     lastWant = want;
+                    // Fans reporting 0% while GameBoost has them on manual: re-apply, then hand back to the card if it refuses
+                    if (!double.IsNaN(fs) && fs < 1 && fanApplied >= 30) zeroStreak++; else zeroStreak = 0;
+                    if (zeroStreak == 2) { NvFan.Set(fanApplied); Log("GPU fans read 0% while set to " + fanApplied + "%. Re-applied."); }
+                    if (zeroStreak >= 5) { NvFan.Set(-1); fanApplied = -1; fanMode = 0; zeroStreak = 0; Log("GPU fans stayed at 0% under manual control, so control went back to the card (Auto)."); msg = "The card didn't accept manual fan control, so it's back on Auto."; mc = Theme.Warn; }
                     // Fans much faster than GameBoost asked for? Something else is overriding them.
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     if (overrideStreak == 3)
