@@ -1,8 +1,8 @@
 {
-  "version": "8.8",
+  "version": "8.9",
   "date": "2026-11-30",
-  "notes": "GPU fans: GameBoost now reads the real fan RPM and the card's own minimum fan speed directly from the driver instead of guessing. The fan graph is drawn as actually applied (lifted to your card's minimum), the status line shows live RPM, and every time the fans really stop or start it's logged in Activity with the temperature and levels, so on/off cycling can be pinned down.",
-  "size": 3855872,
-  "sha256": "7b39cbb0f6a491388aa198e062bdc8894ab8bedfdbfd3745731dc9166993d9d1",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.8.exe"
+  "notes": "Case/CPU fans: you can now name each fan header (click its name, e.g. CPU fan, Front intake). Names are saved. Fan header 1 is marked as usually the CPU fan, and Identify explains how to find each one.",
+  "size": 3857408,
+  "sha256": "62c0cbb27c9d0a9203a9bd74678e555893b201657afa3a15ad16da609a171175",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.9.exe"
 }

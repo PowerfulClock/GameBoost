@@ -155,7 +155,17 @@ namespace GameBoost
                 int k = i;
                 mbMode[i] = Math.Max(0, Math.Min(5, Settings.GetInt("mb" + i + "mode", 0))); mbFix[i] = Math.Max(30, Math.Min(100, Settings.GetInt("mb" + i + "fix", 60))); mbSrc[i] = Settings.GetInt("mb" + i + "src", 0) == 1 ? 1 : 0;
                 var row = new Panel { Height = 96, BackColor = Theme.Card2 };
-                var name = new Label { Text = mbCh[i].Name, Font = Theme.F(10.5f, true), ForeColor = Theme.Fg, AutoSize = true, Location = new Point(14, 10), BackColor = Theme.Card2 };
+                string saved = Settings.Get("mb" + i + "name", "");
+                var name = new Label { Text = (saved.Length > 0 ? saved + "  (" + mbCh[i].Name + ")" : mbCh[i].Name + (i == 0 ? "  · usually the CPU fan" : "")) + "   ✎", Font = Theme.F(10.5f, true), ForeColor = Theme.Fg, AutoSize = true, Location = new Point(14, 10), BackColor = Theme.Card2, Cursor = Cursors.Hand };
+                new ToolTip().SetToolTip(name, "Click to name this header, e.g. CPU fan, Front intake, Rear exhaust");
+                name.Click += (o, e) =>
+                {
+                    var tb = new TextBox { Text = Settings.Get("mb" + k + "name", ""), Font = Theme.F(10f), BackColor = Theme.Card, ForeColor = Theme.Fg, BorderStyle = BorderStyle.FixedSingle, Width = 220, Location = name.Location };
+                    Action done = () => { if (tb.IsDisposed) return; string v = tb.Text.Trim(); Settings.Set("mb" + k + "name", v); name.Text = (v.Length > 0 ? v + "  (" + mbCh[k].Name + ")" : mbCh[k].Name + (k == 0 ? "  · usually the CPU fan" : "")) + "   ✎"; name.Visible = true; row.Controls.Remove(tb); tb.Dispose(); };
+                    tb.KeyDown += (o2, e2) => { if (e2.KeyCode == Keys.Enter || e2.KeyCode == Keys.Escape) { e2.SuppressKeyPress = true; done(); } };
+                    tb.LostFocus += (o2, e2) => done();
+                    name.Visible = false; row.Controls.Add(tb); tb.BringToFront(); tb.Focus(); tb.SelectAll();
+                };
                 var live = new Label { Text = "", Font = Theme.F(9.5f), ForeColor = Theme.Dim, AutoSize = true, Location = new Point(14, 36), BackColor = Theme.Card2 }; mbLive.Add(live);
                 var cm = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Theme.Card, ForeColor = Theme.Fg, Font = Theme.F(9.5f), Width = 140 };
                 cm.Items.AddRange(modes); cm.SelectedIndex = mbMode[i];
@@ -181,7 +191,7 @@ namespace GameBoost
                 sl.ValueChanged += (o, e) => { mbFix[k] = sl.Value; Settings.Set("mb" + k + "fix", mbFix[k]); vis(); FanTick(); };
                 id.Click += (o, e) =>
                 {
-                    int prev = mbMode[k]; int prevFix = mbFix[k]; mbMode[k] = 4; mbFix[k] = 100; FanTick(); Notify(mbCh[k].Name + " spinning to 100% for 5 seconds. Listen or look for it", Theme.Pink);
+                    int prev = mbMode[k]; int prevFix = mbFix[k]; mbMode[k] = 4; mbFix[k] = 100; FanTick(); Notify(mbCh[k].Name + " spinning to 100% for 5 seconds. Look inside the case: whichever fan speeds up is this header. Click its name to label it.", Theme.Pink);
                     Anim.Delay(5000, () => { mbMode[k] = prev; mbFix[k] = prevFix; if (prev == 0) MbFan.Set(mbCh[k], -1); FanTick(); });
                 };
                 vis(); c.AddRow(row, 8);
