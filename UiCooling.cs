@@ -69,12 +69,12 @@ namespace GameBoost
             c.AddRow(prow, 6);
             c.AddRow(Wrap("FIXED SPEED  (minimum 30% so the fans never stop under GameBoost's control)", 8f, Theme.Dim, true), 12);
             fanSlider = new ModernSlider { Min = 30, Max = 100, Step = 5, Unit = "%", Signed = false }; fanFixed = Math.Max(30, Math.Min(100, Settings.GetInt("fanFixed", 60))); fanSlider.SetInstant(fanFixed); fanTiles[4].Gain = fanFixed + "%";
-            fanSlider.ValueChanged += (o, e) => { fanFixed = fanSlider.Value; Settings.Set("fanFixed", fanFixed); fanTiles[4].Gain = fanFixed + "%"; fanTiles[4].Invalidate(); if (fanMode == 4) { fanApplied = -2; FanTick(); } };
+            fanSlider.ValueChanged += (o, e) => { fanFixed = fanSlider.Value; Settings.Set("fanFixed", fanFixed); GpuPreview(); fanTiles[4].Gain = fanFixed + "%"; fanTiles[4].Invalidate(); if (fanMode == 4) { fanApplied = -2; FanTick(); } };
             c.AddRow(fanSlider, 4);
-            c.AddRow(Wrap("FAN CURVE  (drag the points; dragging switches to Custom. Red = below the 30% floor, orange = emergency 100% zone)", 8f, Theme.Dim, true), 14);
+            c.AddRow(Wrap("FAN CURVE  (shows the active profile; pick Custom to drag the points. Red = below the 30% floor, orange = emergency 100% zone)", 8f, Theme.Dim, true), 14);
             gpuCurve = new CurveEditor { Col = Theme.Blue, Limit = hw != null ? hw.GpuTempLimit : 88 };
             gpuCustom = CurveEditor.Parse(Settings.Get("gpuCurve", ""), Curves[2]);
-            gpuCurve.CurveChanged += (o, e) => { gpuCustom = gpuCurve.Points.Select(x => new[] { x[0], x[1] }).ToArray(); Settings.Set("gpuCurve", CurveEditor.Serialize(gpuCustom)); if (fanMode != 5) SetFanMode(5); else { fanApplied = -2; FanTick(); } };
+            gpuCurve.CurveChanged += (o, e) => { gpuCustom = gpuCurve.Points.Select(x => new[] { x[0], x[1] }).ToArray(); Settings.Set("gpuCurve", CurveEditor.Serialize(gpuCustom)); fanApplied = -2; FanTick(); };
             c.AddRow(gpuCurve, 6); c.Resize += (o, e) => { gpuCurve.Left = 22; gpuCurve.Width = c.Width - 44; };
             fanStatus = Wrap("Auto: the card controls its own fans.", 9.5f, Theme.Dim); c.AddRow(fanStatus, 12);
             c.AddRow(Wrap("Safety: if the GPU gets within 5 °C of its limit, fans go to 100% whatever the profile. If GameBoost can't read the temperature, it hands control back to Auto.", 8.5f, Theme.Dim), 8);
@@ -158,13 +158,15 @@ namespace GameBoost
                 row.Controls.AddRange(new Control[] { name, live, cm, cs, sl, id, ce });
                 Action vis = () =>
                 {
-                    cs.Visible = mbMode[k] >= 1 && mbMode[k] <= 3 || mbMode[k] == 5; sl.Visible = mbMode[k] == 4; ce.Visible = mbMode[k] == 5;
-                    row.Height = ce.Visible ? 310 : 96; if (mbCard != null) mbCard.Relayout();
+                    cs.Visible = mbMode[k] >= 1 && mbMode[k] <= 3 || mbMode[k] == 5; sl.Visible = mbMode[k] == 4;
+                    int m = mbMode[k]; ce.ReadOnly = m != 5; ce.Message = m == 0 ? "Auto: your BIOS is controlling this fan with its own curve" : null;
+                    if (m == 5) ce.SetPoints(mbCustom[k]); else if (m >= 1 && m <= 3) ce.SetPoints(mbSrc[k] == 0 ? Shift(Curves[m], 10) : Curves[m]); else if (m == 4) ce.SetPoints(new[] { new[] { 20, mbFix[k] }, new[] { 100, mbFix[k] } }); else ce.Invalidate();
+                    row.Height = 310; if (mbCard != null) mbCard.Relayout();
                 };
                 row.Resize += (o, e) => { ce.Width = row.Width - 20; id.Location = new Point(row.Width - 112, 10); cm.Location = new Point(row.Width - 262, 14); cs.Location = new Point(row.Width - 262, 52); sl.Location = new Point(row.Width - 322, 48); };
                 cm.SelectedIndexChanged += (o, e) => { mbMode[k] = cm.SelectedIndex; Settings.Set("mb" + k + "mode", mbMode[k]); vis(); if (mbMode[k] == 0) MbFan.Set(mbCh[k], -1); FanTick(); };
-                cs.SelectedIndexChanged += (o, e) => { mbSrc[k] = cs.SelectedIndex; Settings.Set("mb" + k + "src", mbSrc[k]); ce.TempLabel = mbSrc[k] == 1 ? "GPU temperature" : "CPU temperature"; ce.Limit = mbSrc[k] == 1 ? (hw != null ? hw.GpuTempLimit : 88) : (hw != null ? hw.CpuTempLimit : 95); ce.Invalidate(); FanTick(); };
-                sl.ValueChanged += (o, e) => { mbFix[k] = sl.Value; Settings.Set("mb" + k + "fix", mbFix[k]); FanTick(); };
+                cs.SelectedIndexChanged += (o, e) => { mbSrc[k] = cs.SelectedIndex; Settings.Set("mb" + k + "src", mbSrc[k]); vis(); ce.TempLabel = mbSrc[k] == 1 ? "GPU temperature" : "CPU temperature"; ce.Limit = mbSrc[k] == 1 ? (hw != null ? hw.GpuTempLimit : 88) : (hw != null ? hw.CpuTempLimit : 95); ce.Invalidate(); FanTick(); };
+                sl.ValueChanged += (o, e) => { mbFix[k] = sl.Value; Settings.Set("mb" + k + "fix", mbFix[k]); vis(); FanTick(); };
                 id.Click += (o, e) =>
                 {
                     int prev = mbMode[k]; int prevFix = mbFix[k]; mbMode[k] = 4; mbFix[k] = 100; FanTick(); Notify(mbCh[k].Name + " spinning to 100% for 5 seconds. Listen or look for it", Theme.Pink);
@@ -213,12 +215,21 @@ namespace GameBoost
             return c;
         }
 
+        void GpuPreview()
+        {
+            if (gpuCurve == null) return; int m = fanMode;
+            gpuCurve.ReadOnly = m != 5; gpuCurve.Message = m == 0 ? "Auto: the graphics card is using its own built-in fan curve" : null;
+            if (m == 5) gpuCurve.SetPoints(gpuCustom); else if (m >= 1 && m <= 3) gpuCurve.SetPoints(Curves[m]); else if (m == 4) gpuCurve.SetPoints(new[] { new[] { 20, fanFixed }, new[] { 100, fanFixed } }); else gpuCurve.Invalidate();
+        }
+
+        static int[][] Shift(int[][] c, int dt) { return c.Select(x => new[] { x[0] + dt, x[1] }).ToArray(); }
+
         void SetFanMode(int m, bool silent = false)
         {
             if (m != 0 && !NvFan.Init()) return;
             fanMode = m; fanApplied = -2; Settings.Set("fanMode", m);
             for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == m);
-            if (gpuCurve != null) gpuCurve.SetPoints(m == 5 ? gpuCustom : m >= 1 && m <= 3 ? Curves[m] : gpuCurve.Points);
+            GpuPreview();
             if (m == 0) { NvFan.Set(-1); fanApplied = -1; if (fanStatus != null) { fanStatus.Text = "Auto: the card controls its own fans."; fanStatus.ForeColor = Theme.Dim; } }
             if (!silent) Notify("Fan profile: " + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed " + fanFixed + "%", "Custom curve" }[m], Theme.Blue);
             FanTick();
@@ -265,7 +276,7 @@ namespace GameBoost
                         if (diskTemps.Count == 0) { cDiskT.Override = "N/A"; cDiskT.Set(0, "Not reported"); } else { double t = diskTemps.Max(x => x[0]); cDiskT.Override = null; cDiskT.Col = TempCol(t, 60, 70); cDiskT.Set((float)t, t >= 70 ? "Hot" : "Normal"); }
                         if (msg != null && fanStatus != null) { fanStatus.Text = msg; fanStatus.ForeColor = mc; }
                         if (gpuCurve != null) { gpuCurve.LiveTemp = gt; gpuCurve.LiveLevel = fanMode == 0 ? -1 : fanApplied; gpuCurve.Invalidate(); }
-                        for (int i = 0; i < mbCurves.Count && i < mbMode.Length; i++) { var ce = mbCurves[i]; if (ce == null || !ce.Visible) continue; ce.LiveTemp = mbSrc[i] == 1 ? gt : cpu; ce.LiveLevel = mbMode[i] == 0 ? -1 : MbLevel(i, cpu, gt, hw != null ? hw.CpuTempLimit : 95, hw != null ? hw.GpuTempLimit : 88); ce.Invalidate(); }
+                        for (int i = 0; i < mbCurves.Count && i < mbMode.Length; i++) { var ce = mbCurves[i]; if (ce == null) continue; ce.LiveTemp = mbSrc[i] == 1 ? gt : cpu; ce.LiveLevel = mbMode[i] == 0 ? -1 : MbLevel(i, cpu, gt, hw != null ? hw.CpuTempLimit : 95, hw != null ? hw.GpuTempLimit : 88); ce.Invalidate(); }
                         if (fanMode == 0) for (int i = 0; i < fanTiles.Count; i++) fanTiles[i].Select(i == 0);
                         for (int i = 0; i < mbTxt.Count && i < mbLive.Count; i++) { mbLive[i].Text = mbTxt[i] + (mbMode[i] == 0 ? "   ·   BIOS control" : "   ·   GameBoost " + new[] { "", "Quiet", "Balanced", "Performance", "Fixed", "Custom curve" }[mbMode[i]]); mbLive[i].ForeColor = mbMode[i] == 0 ? Theme.Dim : Theme.Accent; }
                     }));

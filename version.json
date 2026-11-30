@@ -1,8 +1,8 @@
 {
-  "version": "6.7",
+  "version": "6.8",
   "date": "2026-11-30",
-  "notes": "Fan curve editor: a graph with draggable points for GPU fans (new Custom profile; dragging any point switches to it) and for each motherboard fan (Custom curve mode). Shows a live marker of the current temperature and fan speed, the 30% floor and the emergency zone. Curves are saved.",
-  "size": 3804160,
-  "sha256": "2354a8592b186eb6f6fbfe3077fbb8f268b1daf91a602d3348d115d4c9aaef3d",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.7.exe"
+  "notes": "Fan curve graph is now always visible as a preview of the active setting (Quiet, Balanced, Performance, Fixed; Auto shows a note), for GPU fans and every CPU/case fan. Points can only be dragged in the Custom setting.",
+  "size": 3805696,
+  "sha256": "c25450d789182af750cca054f20523d52338b4a1a66d7d3c31af11aca48ad128",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-6.8.exe"
 }

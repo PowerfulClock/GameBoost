@@ -13,7 +13,7 @@ namespace GameBoost
         public int[][] Points = { new[] { 40, 30 }, new[] { 55, 45 }, new[] { 65, 60 }, new[] { 75, 80 }, new[] { 85, 100 } };
         public int MinPct = 30, TMin = 20, TMax = 100, Limit = 90; public Color Col = Theme.Accent;
         public double LiveTemp = double.NaN; public int LiveLevel = -1; public string TempLabel = "GPU temperature";
-        public event EventHandler CurveChanged;
+        public event EventHandler CurveChanged; public bool ReadOnly; public string Message;
         int drag = -1, hot = -1;
         const int PL = 46, PR = 16, PT = 14, PB = 34;
 
@@ -32,7 +32,7 @@ namespace GameBoost
 
         int Hit(Point m) { for (int i = 0; i < Points.Length; i++) { var s = ToScreen(Points[i][0], Points[i][1]); if (Math.Abs(s.X - m.X) <= 10 && Math.Abs(s.Y - m.Y) <= 10) return i; } return -1; }
 
-        protected override void OnMouseDown(MouseEventArgs e) { drag = Hit(e.Location); if (drag >= 0) Capture = true; base.OnMouseDown(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (ReadOnly || Message != null) return; drag = Hit(e.Location); if (drag >= 0) Capture = true; base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { if (drag >= 0 && CurveChanged != null) CurveChanged(this, EventArgs.Empty); drag = -1; Capture = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnMouseLeave(EventArgs e) { hot = -1; Invalidate(); base.OnMouseLeave(e); }
         protected override void OnMouseMove(MouseEventArgs e)
@@ -45,7 +45,7 @@ namespace GameBoost
                 Points[drag][0] = Math.Max(lo, Math.Min(hi, t)); Points[drag][1] = Math.Max(Math.Max(MinPct, plo), Math.Min(phi, p));
                 Invalidate();
             }
-            else { int h = Hit(e.Location); if (h != hot) { hot = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Cross; Invalidate(); } }
+            else if (!ReadOnly && Message == null) { int h = Hit(e.Location); if (h != hot) { hot = h; Cursor = h >= 0 ? Cursors.Hand : Cursors.Cross; Invalidate(); } }
             base.OnMouseMove(e);
         }
 
@@ -63,6 +63,13 @@ namespace GameBoost
                 for (int t = TMin; t <= TMax; t += 10) { var x = ToScreen(t, 0).X; g.DrawLine(pen, x, r.Y, x, r.Bottom); g.DrawString(t + "°", f, b, x - 8, r.Bottom + 4); }
                 g.DrawString(TempLabel + " (°C)  →", f, b, r.X + r.Width / 2 - 60, r.Bottom + 18);
             }
+            if (Message != null)
+            {
+                using (var b = new SolidBrush(Color.FromArgb(150, Theme.Bg))) g.FillRectangle(b, r);
+                using (var f = Theme.F(10f, true)) using (var b = new SolidBrush(Theme.Dim)) g.DrawString(Message, f, b, r, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center });
+                return;
+            }
+            var col0 = Col; if (ReadOnly) Col = Theme.Mix(Col, Theme.Dim, .35f);
             // curve
             var pts = new List<PointF> { ToScreen(TMin, Points[0][1]) }; pts.AddRange(Points.Select(p => ToScreen(p[0], p[1]))); pts.Add(ToScreen(TMax, 100));
             var fill = pts.Concat(new[] { new PointF(r.Right, r.Bottom), new PointF(r.X, r.Bottom) }).ToArray();
@@ -74,6 +81,12 @@ namespace GameBoost
                 var x = ToScreen(LiveTemp, 0).X; using (var pen = new Pen(Color.FromArgb(160, Color.White)) { DashStyle = DashStyle.Dash }) g.DrawLine(pen, x, r.Y, x, r.Bottom);
                 if (LiveLevel >= 0) { var lp = ToScreen(LiveTemp, LiveLevel); using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, lp.X - 5, lp.Y - 5, 10, 10); }
                 using (var f = Theme.F(8f, true)) using (var b = new SolidBrush(Color.White)) g.DrawString("now " + LiveTemp.ToString("0") + "°" + (LiveLevel >= 0 ? " → " + LiveLevel + "%" : ""), f, b, Math.Min(x + 4, r.Right - 90), r.Y + 2);
+            }
+            if (ReadOnly)
+            {
+                using (var f = Theme.F(8f, true)) using (var b = new SolidBrush(Theme.Dim)) g.DrawString("PREVIEW  ·  switch to Custom to edit", f, b, r.X + 6, r.Y + 4);
+                foreach (var pt in Points) { var s0 = ToScreen(pt[0], pt[1]); using (var b = new SolidBrush(Col)) g.FillEllipse(b, s0.X - 3, s0.Y - 3, 6, 6); }
+                Col = col0; return;
             }
             // points
             for (int i = 0; i < Points.Length; i++)
