@@ -1,8 +1,8 @@
 {
-  "version": "7.1",
+  "version": "7.2",
   "date": "2026-11-30",
-  "notes": "Fixed false GPU thermal throttling warnings: GameBoost now only reports throttling when the driver's flag is set AND the GPU is busy, within 5 \u00b0C of its own thermal target, and its clocks actually dropped. Flags at normal temperatures are explained as harmless.",
-  "size": 3836416,
-  "sha256": "4e94b465ec1d383dbffcbc9de18d03f6f35ee0b89615d50e93861869d5943e0b",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.1.exe"
+  "notes": "GameBoost now starts automatically with Windows by default (silently, minimized, with admin rights and no prompt). You can turn it off with 'Start GameBoost with Windows' on the Performance page.",
+  "size": 3836928,
+  "sha256": "975fd02e073fd871632f357214cb37ae50266829b0b2831c1d52dd1ab6e7d9a2",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.2.exe"
 }

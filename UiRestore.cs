@@ -37,11 +37,17 @@ namespace GameBoost
                 }
             }
             // Keep the startup task pointing at this exe if it moved, and ask once on first run
-            if (Settings.GetInt("autostart", 0) == 1 && !AutoStart.IsOn()) AutoStart.Enable();
+            // Start with Windows is ON by default; only stays off if the user turned it off with the switch
+            if (Settings.GetInt("autostartUserOff", 0) != 1 && !AutoStart.IsOn())
+            {
+                var err = AutoStart.Enable();
+                if (err == null) { Settings.Set("autostart", 1); if (!StartHidden) Notify("GameBoost will now start automatically with Windows (turn off on the Performance page)", Theme.Accent); }
+                else Log("Couldn't set up start with Windows: " + err);
+            }
             if (Settings.Get("autostartAsked") == null && !StartHidden)
             {
                 Settings.Set("autostartAsked", 1);
-                Notify("Tip: turn on 'Start GameBoost with Windows' on the Performance page", Theme.Blue);
+
             }
         }
         bool hwIsNvidiaGuess() { return System.IO.File.Exists(Environment.ExpandEnvironmentVariables(@"%SystemRoot%\System32\nvapi64.dll")); }

@@ -52,8 +52,8 @@ namespace GameBoost
 
     class StartupTweak : Tweak
     {
-        public StartupTweak() { Name = "Start GameBoost with Windows"; Description = "Opens GameBoost minimized (in low-power mode) when you sign in, so your saved overlay, fan profile and GPU overclock are applied automatically. No admin prompt at login."; }
+        public StartupTweak() { Name = "Start GameBoost with Windows"; Description = "On by default. Opens GameBoost minimized (in low-power mode) when you sign in, so your saved overlay, fan profile and GPU overclock are applied automatically. No admin prompt at login."; }
         public override bool IsOn() { return AutoStart.IsOn(); }
-        public override void Set(bool on) { if (on) { var e = AutoStart.Enable(); if (e != null) throw new Exception(e); } else AutoStart.Disable(); Settings.Set("autostart", on ? 1 : 0); }
+        public override void Set(bool on) { if (on) { var e = AutoStart.Enable(); if (e != null) throw new Exception(e); } else AutoStart.Disable(); Settings.Set("autostart", on ? 1 : 0); Settings.Set("autostartUserOff", on ? 0 : 1); }
     }
 }
