@@ -149,9 +149,35 @@ namespace GameBoost
         }
 
         // level < 0 = back to automatic (driver/VBIOS curve)
+        // Legacy "cooler levels" call with the Auto policy: hands the fans back the way the driver itself does, which restores the
+        // card's full stock behaviour including idle fan-stop (LibreHardwareMonitor tries this first too)
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int D_Lvl(IntPtr gpu, int cooler, IntPtr data);
+        static D_Lvl setL; static bool lTried;
+        static void LegacyAuto(int coolers)
+        {
+            try
+            {
+                if (!lTried) { lTried = true; IntPtr f = QI(0x891FA0AE); if (f != IntPtr.Zero) setL = (D_Lvl)Marshal.GetDelegateForFunctionPointer(f, typeof(D_Lvl)); }
+                if (setL == null) return;
+                const int LSIZE = 4 + 20 * 8; IntPtr b = Marshal.AllocHGlobal(LSIZE);
+                try
+                {
+                    for (int c = 0; c < Math.Max(1, coolers); c++)
+                    {
+                        for (int i = 0; i < LSIZE; i++) Marshal.WriteByte(b, i, 0);
+                        Marshal.WriteInt32(b, 0, LSIZE | (1 << 16)); Marshal.WriteInt32(b, 4 + 4, 32); // Levels[0] = { Level 0, Policy Auto }
+                        setL(gpu, c, b);
+                    }
+                }
+                finally { Marshal.FreeHGlobal(b); }
+            }
+            catch { }
+        }
+
         public static bool Set(int level)
         {
             if (!ok) return false;
+            if (level < 0) LegacyAuto(Fans);
             IntPtr b = Read(); if (b == IntPtr.Zero) return false;
             try
             {
