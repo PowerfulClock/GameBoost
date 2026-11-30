@@ -1,8 +1,8 @@
 {
-  "version": "7.5",
+  "version": "7.6",
   "date": "2026-11-30",
-  "notes": "Update fixes: the old copy (and its overlay) is now fully closed before the new version starts, only one GameBoost can ever run, and everything (overlay, fan control, overclock, Gaming Mode) is shut down cleanly before updating and restored afterwards. GPU fans: rebalanced the curves (Balanced was hitting 100% around 75 \u00b0C; now ~76% at 73 \u00b0C and 100% by your GPU's thermal target), fans now ramp down gradually instead of pulsing, and any big fan jump is logged in Activity with the temperature and reason.",
-  "size": 3842048,
-  "sha256": "9b8c3ed05e4a2eb596d72e5925673ac44ca2daf747d49f00324458d287b3628b",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.5.exe"
+  "notes": "GPU fan diagnostics: if the fans run 30%+ faster than GameBoost's curve for several seconds, GameBoost now names the cause in the Cooling status and Activity log, including other fan tools that are running (Afterburner, NVIDIA App, GPU Tweak, Armoury Crate, FanControl, etc.).",
+  "size": 3843584,
+  "sha256": "58206cc0b4b8fc5a601d11703506bde8ced2c327db38bfd26added3ffbaa0680",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.6.exe"
 }

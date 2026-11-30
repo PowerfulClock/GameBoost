@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails; int lastWant = -1;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak; int lastWant = -1;
         int fanMode; int fanFixed = 60; int fanApplied = -2; System.Windows.Forms.Timer fanTimer; bool fanBusy;
         FlowLayoutPanel coolFlow; StatCard cGpuT, cFanNow, cCpuT, cDiskT; Label fanStatus; List<PresetTile> fanTiles = new List<PresetTile>(); ModernSlider fanSlider;
         static readonly int[][][] Curves = {
@@ -273,6 +273,15 @@ namespace GameBoost
                     if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
                     lastWant = want;
+                    // Fans much faster than GameBoost asked for? Something else is overriding them.
+                    if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
+                    if (overrideStreak == 3)
+                    {
+                        string[] rivals = { "MSIAfterburner", "NVIDIA App", "nvcontainer_tuning", "GPUTweakIII", "ArmouryCrate", "FanControl", "EVGAPrecisionX1", "SignalRgb", "iCUE", "CAM", "ThrottleStop" };
+                        var running = System.Diagnostics.Process.GetProcesses().Select(p => { try { return p.ProcessName; } catch { return ""; } }).Where(n => rivals.Any(r => n.IndexOf(r, StringComparison.OrdinalIgnoreCase) >= 0)).Distinct().ToList();
+                        Log("GPU fans at " + fs + "% but GameBoost asked for " + fanApplied + "% at " + gt + " °C" + (running.Count > 0 ? ". Another fan tool is running: " + string.Join(", ", running) + ". Close it or set its fan control to default." : ". The card's firmware or another app is overriding fan control."));
+                        msg = "Fans at " + fs + "% but GameBoost asked for " + fanApplied + "%" + (running.Count > 0 ? ": " + string.Join(", ", running) + " is also controlling fans." : ": something else is overriding them (see Activity)."); mc = Theme.Warn;
+                    }
                     if (want != fanApplied)
                     {
                         bool ok = NvFan.Set(want);
