@@ -108,6 +108,36 @@ namespace GameBoost
             return r;
         }
 
+        // Live fan status straight from the card (same call LibreHardwareMonitor uses): real RPM and the card's own minimum level
+        const int ST_ITEM = 13 * 4, ST_SIZE = 40 + 32 * ST_ITEM; static D_Ctl getS; static bool sTried;
+        public class FanStatus { public int Rpm = -1, MinLevel = -1, Level = -1, Count; }
+        public static FanStatus Status()
+        {
+            if (!ok) return null;
+            if (!sTried) { sTried = true; try { IntPtr f = QI(0x35AED5E8); if (f != IntPtr.Zero) getS = (D_Ctl)Marshal.GetDelegateForFunctionPointer(f, typeof(D_Ctl)); } catch { } }
+            if (getS == null) return null;
+            IntPtr b = Marshal.AllocHGlobal(ST_SIZE);
+            try
+            {
+                for (int i = 0; i < ST_SIZE; i++) Marshal.WriteByte(b, i, 0);
+                Marshal.WriteInt32(b, 0, ST_SIZE | (1 << 16));
+                if (getS(gpu, b) != 0) return null;
+                int n = Marshal.ReadInt32(b, 4); if (n < 1 || n > 32) return null;
+                var s = new FanStatus { Count = n, Rpm = 0 };
+                for (int i = 0; i < n; i++)
+                {
+                    int e = 40 + i * ST_ITEM;
+                    s.Rpm = Math.Max(s.Rpm, Marshal.ReadInt32(b, e + 4));          // fastest fan: 0 only when every fan has stopped
+                    s.MinLevel = Math.Max(s.MinLevel, Marshal.ReadInt32(b, e + 8)); // highest minimum across fans
+                    s.Level = Math.Max(s.Level, Marshal.ReadInt32(b, e + 16));
+                }
+                if (s.MinLevel < 0 || s.MinLevel > 90) s.MinLevel = -1;
+                return s;
+            }
+            catch { return null; }
+            finally { Marshal.FreeHGlobal(b); }
+        }
+
         // What the driver currently has set for the first fan: mode 0 auto / 1 manual, and level %
         public static bool Readback(out int mode, out int level)
         {

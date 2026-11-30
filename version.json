@@ -1,8 +1,8 @@
 {
-  "version": "8.7",
+  "version": "8.8",
   "date": "2026-11-30",
-  "notes": "Fix: GPU fans that stay stopped at low curve speeds. If the card's fans don't spin at the requested speed, GameBoost now kick-starts them at 60%, raises its minimum for your card by 10% (saved), and eases back down, within about 15 seconds instead of minutes.",
-  "size": 3853824,
-  "sha256": "656d2c46644932a92a487e8de945f912529df2da335d0c8a99563535305e7bfb",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.7.exe"
+  "notes": "GPU fans: GameBoost now reads the real fan RPM and the card's own minimum fan speed directly from the driver instead of guessing. The fan graph is drawn as actually applied (lifted to your card's minimum), the status line shows live RPM, and every time the fans really stop or start it's logged in Activity with the temperature and levels, so on/off cycling can be pinned down.",
+  "size": 3855872,
+  "sha256": "7b39cbb0f6a491388aa198e062bdc8894ab8bedfdbfd3745731dc9166993d9d1",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-8.8.exe"
 }

@@ -30,7 +30,7 @@ namespace GameBoost
         PointF ToScreen(double t, double p) { var r = Plot; return new PointF((float)(r.X + (t - TMin) / (TMax - TMin) * r.Width), (float)(r.Bottom - p / 100.0 * r.Height)); }
         void FromScreen(Point s, out int t, out int p) { var r = Plot; t = (int)Math.Round(TMin + (s.X - r.X) / r.Width * (TMax - TMin)); p = (int)Math.Round((r.Bottom - s.Y) / r.Height * 100); }
 
-        int Hit(Point m) { for (int i = 0; i < Points.Length; i++) { var s = ToScreen(Points[i][0], Points[i][1]); if (Math.Abs(s.X - m.X) <= 10 && Math.Abs(s.Y - m.Y) <= 10) return i; } return -1; }
+        int Hit(Point m) { for (int i = 0; i < Points.Length; i++) { var s = ToScreen(Points[i][0], Math.Max(MinPct, Points[i][1])); if (Math.Abs(s.X - m.X) <= 10 && Math.Abs(s.Y - m.Y) <= 10) return i; } return -1; }
 
         protected override void OnMouseDown(MouseEventArgs e) { if (ReadOnly || Message != null) return; drag = Hit(e.Location); if (drag >= 0) Capture = true; base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { if (drag >= 0 && CurveChanged != null) CurveChanged(this, EventArgs.Empty); drag = -1; Capture = false; Invalidate(); base.OnMouseUp(e); }
@@ -71,7 +71,7 @@ namespace GameBoost
             }
             var col0 = Col; if (ReadOnly) Col = Theme.Mix(Col, Theme.Dim, .35f);
             // curve
-            var pts = new List<PointF> { ToScreen(TMin, Points[0][1]) }; pts.AddRange(Points.Select(p => ToScreen(p[0], p[1]))); pts.Add(ToScreen(TMax, 100));
+            var pts = new List<PointF> { ToScreen(TMin, Math.Max(MinPct, Points[0][1])) }; pts.AddRange(Points.Select(p => ToScreen(p[0], Math.Max(MinPct, p[1])))); pts.Add(ToScreen(TMax, 100));
             var fill = pts.Concat(new[] { new PointF(r.Right, r.Bottom), new PointF(r.X, r.Bottom) }).ToArray();
             using (var b = new LinearGradientBrush(r, Color.FromArgb(70, Col), Color.FromArgb(5, Col), 90f)) g.FillPolygon(b, fill);
             using (var pen = new Pen(Col, 2.2f)) g.DrawLines(pen, pts.ToArray());
@@ -91,13 +91,13 @@ namespace GameBoost
             // points
             for (int i = 0; i < Points.Length; i++)
             {
-                var s = ToScreen(Points[i][0], Points[i][1]); float rad = i == drag ? 9 : i == hot ? 8 : 6;
+                var s = ToScreen(Points[i][0], Math.Max(MinPct, Points[i][1])); float rad = i == drag ? 9 : i == hot ? 8 : 6;
                 using (var b = new SolidBrush(Color.FromArgb(60, Col))) g.FillEllipse(b, s.X - rad - 4, s.Y - rad - 4, (rad + 4) * 2, (rad + 4) * 2);
                 using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, s.X - rad, s.Y - rad, rad * 2, rad * 2);
                 using (var pen = new Pen(Col, 2)) g.DrawEllipse(pen, s.X - rad, s.Y - rad, rad * 2, rad * 2);
                 if (i == drag || i == hot)
                 {
-                    string lbl = Points[i][0] + "°C → " + Points[i][1] + "%";
+                    string lbl = Points[i][0] + "°C → " + Math.Max(MinPct, Points[i][1]) + "%";
                     using (var f = Theme.F(8.5f, true)) { var sz = g.MeasureString(lbl, f); float lx = Math.Max(r.X, Math.Min(r.Right - sz.Width - 8, s.X - sz.Width / 2)); float ly = s.Y - 34 < r.Y ? s.Y + 14 : s.Y - 32;
                         using (var p = Theme.RR(new RectangleF(lx, ly, sz.Width + 8, 20), 6)) using (var b = new SolidBrush(Theme.Card2)) g.FillPath(b, p);
                         using (var b = new SolidBrush(Theme.Fg)) g.DrawString(lbl, f, b, lx + 4, ly + 2); }
