@@ -304,8 +304,8 @@ namespace GameBoost
                 if (th != null && th.Any(kv => kv.Key.Contains("thermal") && kv.Value.StartsWith("Active")))
                 {
                     double tnow = d != null ? Nv.Num(d, "temperature.gpu") : double.NaN;
-                    if (!double.IsNaN(tnow) && tnow >= hw.GpuTempLimit - 12) R(3, "GPU thermal throttling", "Active at " + tnow + " °C", "The GPU is slowing itself down because it's too hot right now.");
-                    else R(1, "Brief thermal flag", "core " + (double.IsNaN(tnow) ? "?" : tnow + " °C"), "The driver reported a momentary heat flag while temperatures were normal. Not a concern on its own.");
+                    if (!double.IsNaN(tnow) && tnow >= ThermalLimits.GpuTarget - 5) R(3, "GPU thermal throttling", "Active at " + tnow + " °C", "The GPU is slowing itself down because it's too hot right now.");
+                    { }
                 }
             }
             else if (!hw.IsNvidia) R(1, "Graphics card", hw.GpuName, "Detailed GPU temperature checks are available for NVIDIA cards.");
@@ -414,10 +414,12 @@ namespace GameBoost
                 else if (max > 85) R(2, "GPU heat while gaming", v, "Running warm (normal gaming is 65-85 °C, limit " + lim + " °C). Safe, but more airflow would keep boost clocks higher.");
                 else if (max > 80) R(0, "GPU heat while gaming", v, "Normal gaming temperature (65-85 °C).");
                 else R(0, "GPU heat while gaming", v, "Excellent: cool under load.");
-                int thr = g.Count(x => x.GpuThermal); double thrPct = thr * 100.0 / g.Count;
-                if (thr >= 3 && max >= lim - 12) R(3, "GPU thermal throttling", thr + " checks (" + thrPct.ToString("0") + "% of session)", "The GPU repeatedly slowed itself down from heat while near its limit. Improve airflow or clean dust.");
-                else if (thr >= 3) R(2, "GPU thermal slowdown flag", thr + " checks at " + max.ToString("0") + " °C", "The driver flagged heat slowdown several times while the core was cool. Usually a hot spot on the video memory or power circuitry; worth checking case airflow over the card.");
-                else if (thr > 0) R(1, "Brief thermal flag", "seen " + thr + "x, core " + max.ToString("0") + " °C", "The driver raised a momentary heat flag, but temperatures stayed normal. This is common and not a concern.");
+                // Real throttling = flag + GPU busy + hot (near GPU Boost's target) + clocks actually reduced
+                int tgt = ThermalLimits.GpuTarget;
+                var flagged = g.Where(x => x.GpuThermal).ToList();
+                var real = flagged.Where(x => x.GpuU >= 50 && x.GpuT >= tgt - 5 && !double.IsNaN(x.GpuClk) && !double.IsNaN(x.GpuMax) && x.GpuClk < x.GpuMax * 0.92).ToList();
+                if (real.Count >= 3) R(3, "GPU thermal throttling", real.Count + " s at " + real.Max(x => x.GpuT).ToString("0") + " °C", "The GPU cut its clocks from heat while near its " + tgt + " °C target. Improve airflow, clean dust, or use a stronger fan profile on the Cooling page.");
+                else if (flagged.Count > 0) R(0, "Thermal flag check", "not throttling", "The driver raised its thermal flag " + flagged.Count + "x, but the GPU was " + (flagged.Max(x => x.GpuT) < tgt - 5 ? "well under its " + tgt + " °C target (max " + flagged.Max(x => x.GpuT).ToString("0") + " °C)" : "holding its clocks") + ". NVIDIA raises this flag for small temperature-based clock steps and power-state changes; it isn't overheating.");
                 var loaded = g.Where(x => x.GpuU >= 85 && !double.IsNaN(x.GpuClk)).ToList();
                 if (loaded.Count >= 10)
                 {

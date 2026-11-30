@@ -1,8 +1,8 @@
 {
-  "version": "7.0",
+  "version": "7.1",
   "date": "2026-11-30",
-  "notes": "New Memory page: your RAM kit and per-stick details, live timings read straight from the memory controller on Ryzen (with PawnIO on), tuning presets built for your CPU + RAM type (rated profile, sweet spot, tight timings) with exact BIOS values and voltage limits, one-click Restart into BIOS, Ryzen Master / Intel XTU shortcut, and a built-in multi-threaded memory stability test (5 or 30 min).",
+  "notes": "Fixed false GPU thermal throttling warnings: GameBoost now only reports throttling when the driver's flag is set AND the GPU is busy, within 5 \u00b0C of its own thermal target, and its clocks actually dropped. Flags at normal temperatures are explained as harmless.",
   "size": 3836416,
-  "sha256": "23840551ac8aab1cb7536b1dd1a107a4153944d16d355e2b818e18c89bff0bd5",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.0.exe"
+  "sha256": "4e94b465ec1d383dbffcbc9de18d03f6f35ee0b89615d50e93861869d5943e0b",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-7.1.exe"
 }
