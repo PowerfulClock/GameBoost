@@ -721,6 +721,8 @@ namespace GameBoost
                 .Select(r => new KeyValuePair<int, string>(r.Pid, r.Name + "   " + (string.IsNullOrEmpty(r.Title) ? "" : "- " + r.Title))).ToList();
             if (selectPid > 0 && !items.Any(i => i.Key == selectPid))
             { var r = rows.FirstOrDefault(x => x.Pid == selectPid); if (r != null) items.Insert(0, new KeyValuePair<int, string>(r.Pid, r.Name)); }
+            bool same = cbGame.Items.Count == items.Count && Enumerable.Range(0, items.Count).All(k => ((KeyValuePair<int, string>)cbGame.Items[k]).Key == items[k].Key);
+            if (same && selectPid <= 0) return;
             cbGame.Items.Clear(); foreach (var i in items) cbGame.Items.Add(i);
             for (int i = 0; i < items.Count; i++) if (items[i].Key == keep) cbGame.SelectedIndex = i;
             if (cbGame.SelectedIndex < 0 && items.Count > 0) cbGame.SelectedIndex = 0;

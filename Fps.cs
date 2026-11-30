@@ -178,7 +178,7 @@ namespace GameBoost
             BackColor = Key; TransparencyKey = Key; StartPosition = FormStartPosition.Manual; Size = new Size(250, 230); DoubleBuffered = true;
             try { cpuCtr = new PerformanceCounter("Processor Information", "% Processor Utility", "_Total"); cpuCtr.NextValue(); } catch { }
             Reposition();
-            t = new System.Windows.Forms.Timer { Interval = 100 }; t.Tick += (s, e) => { Frame(); Invalidate(); TopMost = true; Reposition(); }; t.Start();
+            t = new System.Windows.Forms.Timer { Interval = 100 }; t.Tick += (s, e) => { Frame(); Invalidate(); KeepOnTop(); Reposition(); }; t.Start();
             st = new System.Windows.Forms.Timer { Interval = 2000 }; st.Tick += (s, e) => Stats(); st.Start(); Stats();
         }
 
@@ -240,6 +240,19 @@ namespace GameBoost
         [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMSTAT m);
         static string F(double v, string u) { return double.IsNaN(v) ? "-" : v.ToString("0") + u; }
 
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        DateTime lastTop;
+        // Re-asserts "always on top" every 2 s without activating, and never while GameBoost itself is in front
+        // (re-stacking topmost windows closes any dropdown list that is open)
+        void KeepOnTop()
+        {
+            if ((DateTime.Now - lastTop).TotalSeconds < 2) return; lastTop = DateTime.Now;
+            uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+            if (pid == (uint)System.Diagnostics.Process.GetCurrentProcess().Id) return;
+            SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0200); // NOSIZE|NOMOVE|NOACTIVATE|NOOWNERZORDER
+        }
         void Reposition() { var wa = Screen.PrimaryScreen.Bounds; var loc = new Point(wa.Right - Width - 10, wa.Top + 8); if (Location != loc) Location = loc; }
         protected override CreateParams CreateParams { get { var cp = base.CreateParams; cp.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x8000000 | 0x8; return cp; } }
         protected override bool ShowWithoutActivation { get { return true; } }
