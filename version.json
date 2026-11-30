@@ -1,8 +1,8 @@
 {
-  "version": "9.0",
+  "version": "9.1",
   "date": "2026-11-30",
-  "notes": "New: GPU fan stop at idle (on by default). Below 50 \u00b0C the card's own idle mode is allowed to stop the fans (less wear, silent); GameBoost's curve takes over again at 55 \u00b0C. Toggle it on the Cooling page. The graph shades the zone where fans may stop.",
-  "size": 3859456,
-  "sha256": "28874513c8cdc6277fe3cf084e8d8a647e7cb8979b63b565f71d2f370834c045",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.0.exe"
+  "notes": "GPU fan curves are back to normal: the guessed 'minimum spin speed' floor and kick-start are removed, so fans follow the graph exactly (only a minimum the card itself reports is respected). Idle fan stop below 50 \u00b0C and all the 100%-spike fixes stay.",
+  "size": 3858944,
+  "sha256": "9d4cd2bb0070e9d74122a381dd7b0a2ea9bf4ef4cc4a2d94706b4d94e500cffb",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.1.exe"
 }

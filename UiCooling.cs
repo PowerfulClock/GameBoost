@@ -12,7 +12,7 @@ namespace GameBoost
     {
         // fan mode: 0 auto, 1 quiet, 2 balanced, 3 performance, 4 fixed
         CurveEditor gpuCurve; int[][] gpuCustom; List<CurveEditor> mbCurves = new List<CurveEditor>(); List<int[][]> mbCustom = new List<int[][]>();
-        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = Math.Max(30, Math.Min(60, Settings.GetInt("gpuFanMin2", 30))); DateTime fanSetAt = DateTime.MinValue; bool fanStopWarned, cardMinLogged, idleStop; bool fanStopOn = Settings.GetInt("gpuFanStop", 1) == 1; const int STOP_BELOW = 50, RESUME_AT = 55; int lastRpm = -1, rpmFlips; DateTime rpmFlipWin = DateTime.Now; int lastWant = -1;
+        DateTime thermalUntil = DateTime.MinValue; int thrStreak, readFails, overrideStreak, zeroStreak, gpuFanMin = 30; DateTime fanSetAt = DateTime.MinValue; bool fanStopWarned, cardMinLogged, idleStop; bool fanStopOn = Settings.GetInt("gpuFanStop", 1) == 1; const int STOP_BELOW = 50, RESUME_AT = 55; int lastRpm = -1, rpmFlips; DateTime rpmFlipWin = DateTime.Now; int lastWant = -1;
         bool rawLogged; double lastHot = double.NaN, lastVram = double.NaN;
         // Extra fan demand from the hidden sensors, roughly matching what card firmware protects
         static int HiddenLevel(double hot, double vram)
@@ -286,7 +286,7 @@ namespace GameBoost
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
                 var fst = fanMode != 0 ? NvFan.Status() : null; int rpm = fst != null ? fst.Rpm : -1;
                 if (fst != null && fst.MinLevel >= 20 && fst.MinLevel > gpuFanMin && fst.MinLevel <= 60)
-                { gpuFanMin = fst.MinLevel; Settings.Set("gpuFanMin2", gpuFanMin); if (!cardMinLogged) { cardMinLogged = true; Log("The card reports its minimum fan speed is " + fst.MinLevel + "%. GameBoost won't go below that."); } }
+                { gpuFanMin = fst.MinLevel; if (!cardMinLogged) { cardMinLogged = true; Log("The card reports its minimum fan speed is " + fst.MinLevel + "%. GameBoost won't go below that."); } }
                 // Track real stop/start so on-off cycling shows up in Activity
                 if (rpm >= 0 && lastRpm >= 0 && (rpm == 0) != (lastRpm == 0))
                 {
@@ -321,21 +321,6 @@ namespace GameBoost
                     // Fans reporting 0% while GameBoost has them on manual: re-apply, then hand back to the card if it refuses
                     bool stopped = rpm >= 0 ? rpm == 0 : !double.IsNaN(fs) && fs < 1;
                     if (stopped && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 8) zeroStreak++; else zeroStreak = 0;
-                    // Fans read 0% under manual control = the level is below this card's minimum spin speed, so the card stops them
-                    // (and its zero-RPM mode then cycles them on/off). Raise the floor and remember it for this card; never give up control.
-                    if (zeroStreak == 3)
-                    {
-                        if (gpuFanMin < 60)
-                        {
-                            // Stopped fans often need a stronger push to start than to keep turning: kick to 60%, then the normal
-                            // 4%-per-check ramp-down settles them at the new minimum
-                            gpuFanMin = Math.Min(60, gpuFanMin + 10); Settings.Set("gpuFanMin2", gpuFanMin); fanSetAt = DateTime.Now;
-                            Log("GPU fans stayed stopped at " + fanApplied + "% (below this card's minimum spin speed). Kick-starting them and raising the minimum to " + gpuFanMin + "%.");
-                            want = Math.Max(want, gpuFanMin); if (NvFan.Set(60)) fanApplied = 60;
-                        }
-                        zeroStreak = 0;
-                        if (gpuFanMin >= 60 && !fanStopWarned) { fanStopWarned = true; Log("This card keeps stopping its fans at idle even at 60%. Its firmware forces fan-stop; GameBoost will keep re-applying your profile."); }
-                    }
                     // Fans much faster than GameBoost asked for? Something else is overriding them.
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     if (overrideStreak == 3)
