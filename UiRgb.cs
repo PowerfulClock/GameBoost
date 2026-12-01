@@ -62,6 +62,26 @@ namespace GameBoost
             if (rgbQ.Count < 50) rgbQ.Add(a);
         }
         void Ui(Action a) { try { if (!IsDisposed) BeginInvoke(a); } catch { } }
+
+        // Streams GameBoost's own lighting patterns to the LEDs (~25 fps), only while a device is using one
+        Thread rgbFxThread; volatile bool rgbFxBusy; readonly System.Diagnostics.Stopwatch rgbFxClock = System.Diagnostics.Stopwatch.StartNew();
+        void StartSoftFx()
+        {
+            if (rgbFxThread != null) return;
+            rgbFxThread = new Thread(() =>
+            {
+                while (!IsDisposed)
+                {
+                    var devs = rgbState == 3 && !rgbTempOn && rgbCli != null ? rgbDevs.Where(d => SoftFx.Is(d.Mode)).ToList() : null;
+                    if (devs == null || devs.Count == 0) { Thread.Sleep(500); continue; }
+                    Thread.Sleep(40);
+                    if (rgbFxBusy) continue; rgbFxBusy = true;
+                    double t = rgbFxClock.Elapsed.TotalSeconds;
+                    RgbRun(() => { try { foreach (var d in devs) { var m = d.Mode; if (SoftFx.Is(m) && rgbCli != null) rgbCli.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t)); } } finally { rgbFxBusy = false; } });
+                }
+            }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.BelowNormal };
+            rgbFxThread.Start();
+        }
         void Debounce(string key, int ms, Action a)
         {
             System.Windows.Forms.Timer t;

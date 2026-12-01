@@ -53,7 +53,7 @@ namespace GameBoost
             rgbPage.Resize += (o, e) => RgbLayout();
             rgbTimer = new System.Windows.Forms.Timer { Interval = 3000 };
             rgbTimer.Tick += (s, e) => { if (rgbState == 3 && (rgbTempOn || Settings.GetInt("rgbCloseFusion", 0) == 1)) RgbRun(RgbPoll); };
-            RgbBuildChips(); RgbUpdateTop(); RgbRefreshEditor();
+            RgbBuildChips(); RgbUpdateTop(); RgbRefreshEditor(); StartSoftFx();
             return rgbPage;
         }
 
@@ -528,6 +528,7 @@ namespace GameBoost
             if (rgbTempOn && rgbTempLast != 0xFFFFFFFF) return Rgb.Unpack(rgbTempLast);
             var m = d.Mode; if (m == null) return OffColor;
             int led = count > 0 ? start + Math.Min(count - 1, (int)(t * count)) : -1;
+            if (SoftFx.Is(m)) { var sc = SoftFx.At(m, Math.Max(0, led), Math.Max(1, d.LedCount), rgbFxClock.Elapsed.TotalSeconds); return sc.R + sc.G + sc.B < 12 ? OffColor : sc; }
             Color ledCol = led >= 0 && led < d.Colors.Length ? Rgb.Unpack(d.Colors[led]) : Rgb.Unpack(rgbAllColor);
             bool useLeds = m.ColorMode == 1 || (m.PerLed && !m.ModeColors);
             var pal = !useLeds && m.Colors.Count > 0 ? m.Colors.Select(Rgb.Unpack).ToList() : null;

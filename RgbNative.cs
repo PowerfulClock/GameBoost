@@ -49,7 +49,15 @@ namespace GameBoost
         public List<RgbDevice> Devices()
         {
             ListChanged = false;
-            for (int i = 0; i < drivers.Count; i++) drivers[i].Device.Id = (uint)i;
+            for (int i = 0; i < drivers.Count; i++)
+            {
+                var d = drivers[i].Device; d.Id = (uint)i;
+                if (d.LedCount >= 4 && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
+                {
+                    int off = d.Modes.FindIndex(x => x.Name == "Off"); if (off < 0) off = d.Modes.Count;
+                    for (int k = 0; k < SoftFx.All.Length; k++) { if (d.Modes.Any(x => x.Name == SoftFx.All[k].Name)) continue; d.Modes.Insert(off++, SoftFx.Mode(k)); }
+                }
+            }
             return drivers.Select(d => d.Device).ToList();
         }
         IRgbDriver Of(RgbDevice d) { return d.Id < drivers.Count ? drivers[(int)d.Id] : null; }
@@ -57,9 +65,20 @@ namespace GameBoost
         public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
         {
             var r = Of(d); if (r == null) return;
+            if (SoftFx.Is(m))
+            {   // switch the hardware to per-LED control; GameBoost animates the pattern
+                int di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return;
+                d.ActiveMode = di; r.UpdateMode(di, d.Modes[di].Clone(), false);
+                d.Modes[idx] = m.Clone(); d.ActiveMode = idx; return;
+            }
             r.UpdateMode(idx, m.Clone(), save); d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
         }
-        public void UpdateLeds(RgbDevice d, uint[] colors) { var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone(); r.UpdateLeds(d.Colors); }
+        public void UpdateLeds(RgbDevice d, uint[] colors)
+        {
+            var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone();
+            if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.ActiveMode = di; try { r.UpdateLeds(d.Colors); } finally { d.ActiveMode = keep; } }
+            else r.UpdateLeds(d.Colors);
+        }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
         public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : ""; }
@@ -295,7 +314,7 @@ namespace GameBoost
             if ((effMask & 0x008) != 0) dev.Modes.Add(M("Flashing", 3, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 255, 1, 1));
             if ((effMask & 0x040) != 0) dev.Modes.Add(M("Double Flash", 15, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 255, 1, 1));
             if ((effMask & 0x004) != 0) dev.Modes.Add(M("Color Cycle", 4, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
-            if (zs.Any(z => z.Argb)) dev.Modes.Add(M("Rainbow Wave", 6, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
+            if ((effMask & 0x020) != 0 && zs.Any(z => z.Argb)) dev.Modes.Add(M("Wave (hardware)", 6, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
             if ((effMask & 0x010) != 0) dev.Modes.Add(M("Random", 8, BRIGHT | SAVE, 0, 0, 255, 0, 0));
             dev.Modes.Add(new RgbMode { Name = zs.Any(z => z.Argb) ? "Custom (each LED)" : "Custom", Value = 0xFFFF, Flags = PERLED, ColorMode = 1 });
             dev.Modes.Add(new RgbMode { Name = "Off", Value = 0, Flags = 0 });

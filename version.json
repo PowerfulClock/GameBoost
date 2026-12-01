@@ -1,8 +1,8 @@
 {
-  "version": "11.0",
+  "version": "11.1",
   "date": "2026-11-30",
-  "notes": "RGB performance: the 3D PC model and its light simulation now fully stop (timer off, clock paused, drawing memory freed) whenever you leave the RGB page, minimize GameBoost, hide it to the tray or close it, and only run while the page is on screen. The background RGB check also stops completely unless temperature colors are on.",
-  "size": 4115968,
-  "sha256": "6fb3097c616b405e207fdb9881ce6e0227d85f70e77e511d472fb46568ee266e",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.0.exe"
+  "notes": "RGB: Rainbow Wave now works on fan headers, plus 13 more lighting patterns that GameBoost animates itself (the same way RGB Fusion does its digital effects): Rainbow Wave, Rainbow Cycle, Color Wave, Comet, Meteor Rain, Theater Chase, Breathing Rainbow, Heartbeat, Twinkle, Fire, Ocean, Aurora, Police and Color Strobe, each with speed, brightness and colors. The 3D PC shows the exact same pattern. They run at ~25 updates a second on a low-priority thread and only while a pattern is selected.",
+  "size": 4122112,
+  "sha256": "399015ebd6246ff8a604bb320c1ddf5c444f96ee07d5291f13087e7b6ee5e7cf",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.1.exe"
 }
