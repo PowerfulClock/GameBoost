@@ -53,6 +53,8 @@ namespace GameBoost
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
         public string Diag(RgbDevice d) { var r = Of(d) as Fusion2Usb; return r != null ? r.Diagnostics : ""; }
+        // Returns a problem description if any lighting command was refused since the last check
+        public string TakeProblem() { foreach (var d in drivers.OfType<Fusion2Usb>()) { var p = d.TakeProblem(); if (p != null) return p; } return null; }
         public void Poll() { }
         public void Dispose() { foreach (var d in drivers) { try { d.Close(); } catch { } } drivers.Clear(); }
     }
@@ -156,6 +158,12 @@ namespace GameBoost
         readonly int[] argbCount = new int[6]; public RgbDevice Device { get; private set; }
         class Z { public string Name; public int Idx; public bool Argb; public int Count; }
         string layoutName = "", fw = "", product = "";
+        int seenFails;
+        public string TakeProblem()
+        {
+            if (hid.Fails == seenFails) return null; seenFails = hid.Fails;
+            return "Windows refused " + hid.Fails + " lighting command" + (hid.Fails == 1 ? "" : "s") + " to the Gigabyte controller (error " + hid.LastError + (hid.LastError == 5 ? ": access denied, another program has it locked" : hid.LastError == 31 || hid.LastError == 1 ? ": the controller rejected the command format" : "") + ").";
+        }
         public string Diagnostics { get { return "Controller 048D:" + pid.ToString("X4") + " #" + deviceNum + " · " + product + " · firmware " + fw + " · layout: " + layoutName + " · flags " + cmdFlags.ToString("X2") + "/" + stripDetect + " · report " + hid.FeatureLen + " bytes · writes " + hid.Writes + ", failed " + hid.Fails + (hid.Fails > 0 ? " (Windows error " + hid.LastError + ")" : ""); } }
         readonly List<Z> zones = new List<Z>();
         static readonly ushort[] Pids = { 0x8297, 0x8950, 0x5702, 0x5711 };

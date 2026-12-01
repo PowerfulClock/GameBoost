@@ -1,8 +1,8 @@
 {
-  "version": "10.1",
+  "version": "10.2",
   "date": "2026-11-30",
-  "notes": "RGB: Gigabyte RGB Fusion keeps a hidden background helper (GvLedServices) running after you close its window, and it kept overwriting GameBoost's colors. GameBoost now detects it and, with your OK, closes it whenever it takes over RGB.",
-  "size": 3996160,
-  "sha256": "1bfd995547365170f28604a45028c07f5b019b31257b36442a35bf9e82588e7a",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.1.exe"
+  "notes": "RGB: the RGB Fusion background helper is now caught on every scan (Rescan, Try again, startup), not just the first setup, and if Windows refuses a lighting command GameBoost now tells you right away and why.",
+  "size": 3998208,
+  "sha256": "1bb18b28b4c48dbce90b002cfb115f22cc4eb46b5fd3575f361f663036e27163",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.2.exe"
 }

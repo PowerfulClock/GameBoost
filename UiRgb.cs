@@ -49,7 +49,7 @@ namespace GameBoost
                 {
                     foreach (var job in rgbQ.GetConsumingEnumerable())
                     {
-                        try { job(); }
+                        try { job(); var prob = rgbCli != null ? rgbCli.TakeProblem() : null; if (prob != null) Ui(() => { Notify(prob, Theme.Warn); RgbUpdateTop(prob); }); }
                         catch (Exception ex)
                         {
                             if (rgbCli != null && !rgbCli.Connected && rgbState == 3)
@@ -81,6 +81,11 @@ namespace GameBoost
         void RgbConnect(bool restart, bool rescan, bool restoreSaved = false)
         {
             if (rgbState == 1) return;
+            if (Settings.GetInt("rgbCloseFusion", 0) != 1 && RgbDetect.FusionRunning() && Visible && WindowState != FormWindowState.Minimized)
+            {
+                if (MessageBox.Show(this, "Gigabyte RGB Fusion is running in the background (GvLedServices). It keeps rewriting your lights, so anything GameBoost sets gets undone straight away.\n\nClose it now, and automatically whenever GameBoost controls RGB?\n(RGB Fusion stays installed.)", "GameBoost RGB", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+                    Settings.Set("rgbCloseFusion", 1);
+            }
             rgbState = 2; Ui(() => { RgbUpdateTop(); rgbTimer.Stop(); });
             RgbRun(() =>
             {

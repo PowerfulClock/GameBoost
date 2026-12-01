@@ -120,6 +120,7 @@ namespace GameBoost
                 default: rgbStatus.Text = "●  Preview: not controlling your PC yet"; rgbStatus.ForeColor = Theme.Dim; break;
             }
             var riv = RgbDetect.RunningRivals();
+            if (riv.Contains("RGB Fusion background service") && rgbState == 3) { rgbStatus.Text = "●  RGB Fusion is overwriting your colors: close GvLedServices"; rgbStatus.ForeColor = Theme.Warn; }
             if (riv.Count > 0) rgbBar2.Controls.Add(new Label { Text = "⚠ " + string.Join(", ", riv) + " also controls RGB: close it", Font = Theme.F(9f), ForeColor = Theme.Warn, AutoSize = true, BackColor = Theme.Bg, Margin = new Padding(6, 13, 0, 0) });
             if (note != null) rgbProgTxt.Text = note;
             rgbModel.Banner = rgbState == 3 ? null : "Preview of a typical gaming PC" + (rgbState == 0 ? ". Set up RGB control to light up your own." : "");
