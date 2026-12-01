@@ -277,7 +277,7 @@ namespace GameBoost
             if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true; fanStarted = DateTime.Now;
             new Thread(() => { try { FanWork(); } catch (Exception ex) { fanBusy = false; Log("Fan check error (recovered): " + ex.Message); } }) { IsBackground = true }.Start();
         }
-        DateTime fanStarted, lastGuardLog, lastKick; int kicks; int driverResets;
+        DateTime fanStarted, lastGuardLog, lastKick, lastFanWrite; int kicks; int driverResets;
 
         void FanWork()
         {
@@ -347,7 +347,7 @@ namespace GameBoost
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     // The card's firmware has taken the fans although the driver still says "manual": shake it loose by handing the fans
                     // to the card for a moment and taking them back (what resetting the fan in Afterburner does). Tries again every 20 s.
-                    if (overrideStreak >= 2 && fanApplied >= 30 && (DateTime.Now - lastKick).TotalSeconds > 20)
+                    if (false)
                     {
                         lastKick = DateTime.Now; kicks++;
                         NvFan.Set(-1); Thread.Sleep(400); NvFan.Set(fanApplied); Thread.Sleep(1500);
@@ -374,8 +374,16 @@ namespace GameBoost
                             if (driverResets <= 3 || driverResets % 20 == 0) Log("The driver had switched GPU fans to " + (mode != 1 ? "Auto" : lvl + "%") + " instead of " + want + "%. Re-applied" + (driverResets > 3 ? " (" + driverResets + " times so far)" : "") + ".");
                         }
                     }
+                    // Fewer writes: some cards (ZOTAC RTX 30 seen) briefly blast the fans each time the speed is changed. Only change when the
+                    // target moved by 3% or more, and at most every 8 s, unless the fans need to go up fast or to 100% / back to the card.
+                    if (want >= 30 && fanApplied >= 30 && want != 100)
+                    {
+                        int diff = want - fanApplied; double since = (DateTime.Now - lastFanWrite).TotalSeconds;
+                        if (Math.Abs(diff) < 3 || (since < 8 && diff < 8)) want = fanApplied;
+                    }
                     if (want != fanApplied)
                     {
+                        lastFanWrite = DateTime.Now;
                         bool ok = NvFan.Set(want);
                         if (ok) { if (fanApplied < 30) fanSetAt = DateTime.Now; fanApplied = want; } else { msg = "The driver rejected the fan change. Some cards lock fan control; back on Auto."; mc = Theme.Warn; NvFan.Set(-1); fanApplied = -1; fanMode = 0; }
                     }

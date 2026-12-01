@@ -1,8 +1,8 @@
 {
-  "version": "12.3",
+  "version": "12.4",
   "date": "2026-12-01",
-  "notes": "GPU fan: when the card suddenly blasts its fans past your curve, GameBoost now takes fan control back within a few seconds instead of only reporting it.",
-  "size": 4149760,
-  "sha256": "e8232865ae6f21a528d91d2fa59a1de7d0e063aa4afbf69bc206de8257499d73",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.3.exe"
+  "notes": "GPU fan: changes the fan speed far less often (only when the target moves 3% or more, at most every 8 s), since some cards briefly blast their fans on every change. Removed the 12.3 take-back step.",
+  "size": 4149248,
+  "sha256": "087c2a6915a67e04b1a0ae37587c231a12b5ca248ee62c98498653d1261f01a2",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.4.exe"
 }
