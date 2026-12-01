@@ -1,8 +1,8 @@
 {
-  "version": "10.4",
+  "version": "10.5",
   "date": "2026-11-30",
-  "notes": "RGB: added a driver for the SMBus lighting chip (IT8295) that older Gigabyte boards use (B450 / X470 / Z370 era) - the one RGB Fusion uses on these boards. GameBoost can now find and control those boards' CPU area, onboard lights, 12V LED_C header and the D_LED fan/ARGB headers, with Static, Breathing, Flashing, Color Cycle and all the digital effects (Wave, Meteor, Color Rain...). Uses the PawnIO driver GameBoost already uses for CPU temperature.",
-  "size": 4103680,
-  "sha256": "ee822e459e364dd7782f4eac9f694e8ca24ec26431a35cb71936fdd48bf930e8",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.4.exe"
+  "notes": "RGB: Rescan now always shows what it found, and if it finds nothing, a window lists each step it checked (board, USB chip, PawnIO, SMBus chip) and offers to install PawnIO if that's what's missing.",
+  "size": 4105216,
+  "sha256": "eb23b91e37e84d0a3f7672381882deba471464a194b0bfb686778e4c1d1687b7",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.5.exe"
 }

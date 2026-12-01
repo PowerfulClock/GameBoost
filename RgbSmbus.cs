@@ -63,14 +63,19 @@ namespace GameBoost
         readonly List<KeyValuePair<int, string>> zones = new List<KeyValuePair<int, string>>();
         public int Writes, Fails;
 
+        public static bool NeedPawnIo;
         public static IRgbDriver Find(StringBuilder log)
         {
             string mf = "", board = "";
             try { using (var s = new System.Management.ManagementObjectSearcher("SELECT Manufacturer, Product FROM Win32_BaseBoard")) foreach (System.Management.ManagementObject o in s.Get()) { mf = ((o["Manufacturer"] as string) ?? "").Trim(); board = ((o["Product"] as string) ?? "").Trim(); } } catch { }
-            if (mf.IndexOf("Gigabyte", StringComparison.OrdinalIgnoreCase) < 0) return null;
-            if (!CpuTemp.Installed) { log.AppendLine("Your Gigabyte board's lighting chip sits on the SMBus, which needs the PawnIO driver (the same one GameBoost uses for CPU temperature). Turn on accurate CPU temperature on the Cooling page to install it, then scan again."); return null; }
-            var bus = Smbus.Open(); if (bus == null) { log.AppendLine("Couldn't open the SMBus through PawnIO."); return null; }
-            if (!bus.Quick(ADDR)) { log.AppendLine("No RGB Fusion 2 chip answered at SMBus address 0x68 (" + bus.Kind + ")."); bus.Dispose(); return null; }
+            log.AppendLine("• Motherboard: " + (mf.Length > 0 ? mf + " " + board : "couldn't read it"));
+            if (mf.IndexOf("Gigabyte", StringComparison.OrdinalIgnoreCase) < 0) { log.AppendLine("• Not a Gigabyte board, so no RGB Fusion chip to look for."); return null; }
+            if (!CpuTemp.Installed) { NeedPawnIo = true; log.AppendLine("Your Gigabyte board's lighting chip sits on the SMBus, which needs the PawnIO driver (the same one GameBoost uses for CPU temperature). Turn on accurate CPU temperature on the Cooling page to install it, then scan again."); return null; }
+            var bus = Smbus.Open(); if (bus == null) { log.AppendLine("• Couldn't open the SMBus through PawnIO (neither the AMD nor the Intel SMBus module loaded)."); return null; }
+            log.AppendLine("• SMBus opened (" + bus.Kind + ")");
+            bool found = false; for (int i = 0; i < 3 && !found; i++) { found = bus.Quick(ADDR); if (!found) Thread.Sleep(50); }
+            if (!found) { log.AppendLine("• No RGB Fusion 2 chip answered at SMBus address 0x68."); bus.Dispose(); return null; }
+            log.AppendLine("• RGB Fusion 2 chip found at 0x68");
             return new Fusion2Smbus(bus, board);
         }
 

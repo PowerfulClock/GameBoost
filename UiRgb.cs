@@ -96,12 +96,24 @@ namespace GameBoost
                 if (devs.Count == 0)
                 {
                     RgbEngine.Error = "GameBoost's built-in RGB engine didn't find a controller it supports yet. Right now it supports Gigabyte / AORUS motherboards with RGB Fusion 2, both the USB chip (newer boards) and the SMBus chip (B450 / X470 / Z370 era): onboard lights, 12V RGB headers and the D_LED headers for fans and strips. More brands are being added: send the \"Found on this PC\" list so yours is next." + (RgbIo.LastLog.Length > 0 ? "\n\n" + RgbIo.LastLog.Trim() : "");
-                    rgbState = 4; Ui(() => { RgbUpdateTop(); RgbRefreshEditor(); }); return;
+                    rgbState = 4;
+                    Ui(() =>
+                    {
+                        RgbUpdateTop(); RgbRefreshEditor();
+                        string steps = RgbIo.LastLog.Trim();
+                        if (Fusion2Smbus.NeedPawnIo)
+                        {
+                            if (MessageBox.Show(this, "Scan result:\n\n" + steps + "\n\nInstall PawnIO now and scan again?", "GameBoost RGB scan", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                                new Thread(() => { var e = CpuTemp.Install(); Ui(() => { if (e != null) Notify("PawnIO wasn't installed: " + e, Theme.Warn); else { rgbState = 0; RgbConnect(false, false, true); } }); }) { IsBackground = true }.Start();
+                        }
+                        else MessageBox.Show(this, "Scan result:\n\n" + steps, "GameBoost RGB scan", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    });
+                    return;
                 }
                 rgbDevs = devs.OrderBy(d => TypeOrder(d.Type)).ThenBy(d => d.Name).ToList(); rgbTempReady.Clear(); rgbTempLast = 0xFFFFFFFF;
                 rgbState = 3;
                 if (restoreSaved) foreach (var d in rgbDevs) { try { RgbRestoreDevice(d); } catch { } }
-                Ui(() => { RgbUpdateTop(); RgbBuildDevices(); FillScan(new List<RgbFind>()); rgbTimer.Start(); });
+                Ui(() => { RgbUpdateTop(); RgbBuildDevices(); FillScan(new List<RgbFind>()); rgbTimer.Start(); Notify("Scan finished: " + rgbDevs.Count + " RGB device" + (rgbDevs.Count == 1 ? "" : "s") + " found (" + string.Join(", ", rgbDevs.Select(x => x.Name)) + ")", Theme.Accent); });
             });
         }
         static int TypeOrder(int t) { var o = new[] { 0, 1, 2, 3, 15, 4, 11, 5, 6, 7, 8 }; int i = Array.IndexOf(o, t); return i < 0 ? 99 : i; }

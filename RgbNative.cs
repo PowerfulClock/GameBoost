@@ -32,7 +32,9 @@ namespace GameBoost
         public bool Connect(int port = 0)
         {
             var log = new StringBuilder();
-            try { drivers.AddRange(Fusion2Usb.FindAll(log)); } catch (Exception ex) { log.AppendLine("Gigabyte USB scan failed: " + ex.Message); }
+            Fusion2Smbus.NeedPawnIo = false;
+            try { drivers.AddRange(Fusion2Usb.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Gigabyte USB scan failed: " + ex.Message); }
+            log.AppendLine(drivers.Count > 0 ? "• Gigabyte USB lighting chip found" : "• No Gigabyte USB lighting chip (normal for older boards)");
             // Older Gigabyte boards (B450 / X470 / Z370 era) have the lighting chip on the SMBus instead of USB
             if (!drivers.Any(d => d is Fusion2Usb)) { try { var s = Fusion2Smbus.Find(log); if (s != null) drivers.Add(s); } catch (Exception ex) { log.AppendLine("Gigabyte SMBus scan failed: " + ex.Message); } }
             LastLog = log.ToString();
