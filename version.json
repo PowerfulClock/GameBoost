@@ -1,8 +1,8 @@
 {
-  "version": "12.1",
+  "version": "12.2",
   "date": "2026-12-01",
-  "notes": "GPU fan: learns the temperature where the card's firmware forces 100% (about 72 \u00b0C on ZOTAC RTX 30 cards) and ramps up just before it, so the fans no longer blast to full.",
-  "size": 4149760,
-  "sha256": "2c3000ce654ab708d328f234b1991183e548cfbad0c9a158a60f77ca453da162",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.1.exe"
+  "notes": "GPU fan: removed the 12.1 temperature-learning change; your fan curve is back exactly as you set it.",
+  "size": 4149248,
+  "sha256": "e5ceca716faf169702952a9e7c8726c8fc963875d8e2e476c9de6458f44b2182",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.2.exe"
 }
