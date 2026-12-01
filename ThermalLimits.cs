@@ -14,7 +14,7 @@ namespace GameBoost
 
         public static void Load(HwInfo hw = null)
         {
-            if (loaded && hw == null) return; loaded = true;
+            if (loaded && hw == null && !(CpuTemp.TjMaxRead && CpuSource != "read from your CPU" && !CpuName.Contains("Ryzen"))) return; loaded = true;
             // GPU: read the card's own targets from the driver
             try
             {
@@ -41,9 +41,11 @@ namespace GameBoost
             else if (Regex.IsMatch(n, @"Ryzen.*\b[79]\d{3}")) { CpuLimit = 95; CpuSource = "Ryzen 7000/9000 limit (95 °C by design)"; }
             else if (Regex.IsMatch(n, @"Ryzen.*\b5\d{3}")) { CpuLimit = Regex.IsMatch(n, @"\b5600X\b") ? 95 : 90; CpuSource = "AMD's rated limit for Ryzen 5000"; }
             else if (n.Contains("Ryzen")) { CpuLimit = 95; CpuSource = "AMD's rated limit for this Ryzen"; }
-            else if (n.IndexOf("Ultra", StringComparison.OrdinalIgnoreCase) >= 0) { CpuLimit = 105; CpuSource = "Intel Core Ultra TjMax"; }
+            else if (Regex.IsMatch(n, @"Ultra\s*\d\s*2\d\d(?!V)", RegexOptions.IgnoreCase)) { CpuLimit = 105; CpuSource = "Intel Core Ultra 200S rated limit"; }
+            else if (n.IndexOf("Ultra", StringComparison.OrdinalIgnoreCase) >= 0) { CpuLimit = 100; CpuSource = "Intel Core Ultra (conservative)"; }
             else { CpuLimit = 100; CpuSource = "Intel TjMax"; }
-            if (CpuTemp.TjMax > 70 && CpuTemp.TjMax <= 115 && !n.Contains("Ryzen")) { CpuLimit = (int)CpuTemp.TjMax; CpuSource = "read from your CPU"; }
+            // Intel: the real limit is stored in the CPU itself; use it whenever GameBoost could read it
+            if (CpuTemp.TjMaxRead && CpuTemp.TjMax > 70 && CpuTemp.TjMax <= 115 && !n.Contains("Ryzen")) { CpuLimit = (int)CpuTemp.TjMax; CpuSource = "read from your CPU"; }
         }
 
         // Temperature at which each preset hits 100% fan

@@ -16,7 +16,7 @@ namespace GameBoost
         [DllImport("kernel32.dll", SetLastError = true)] static extern bool DeviceIoControl(SafeFileHandle h, uint code, byte[] inB, uint inS, byte[] outB, uint outS, out uint ret, IntPtr ov);
         const uint DEV = 41394u << 16, LOAD = DEV | (0x821u << 2), EXEC = DEV | (0x841u << 2);
 
-        static SafeFileHandle h; static bool tried, isAmd; static float tjMax = 100, offset; public static float TjMax { get { return tjMax; } } static object lk = new object();
+        static SafeFileHandle h; static bool tried, isAmd; static float tjMax = 100, offset; public static float TjMax { get { return tjMax; } } public static bool TjMaxRead; static object lk = new object();
         public static string Error = "";
 
         public static bool Enabled { get { return Settings.GetInt("cpuDriver", 0) == 1; } }
@@ -48,7 +48,7 @@ namespace GameBoost
                 else if (cpuName.Contains("2700X")) offset = -10;
                 else if (cpuName.Contains("Threadripper 19") || cpuName.Contains("Threadripper 29")) offset = -27;
             }
-            else { long v; if (Exec("ioctl_read_msr", 0x1A2, out v)) { float t = (v >> 16) & 0xFF; if (t >= 70 && t <= 125) tjMax = t; } }
+            else { long v; if (Exec("ioctl_read_msr", 0x1A2, out v)) { float t = (v >> 16) & 0xFF; if (t >= 70 && t <= 125) { tjMax = t; TjMaxRead = true; } } }
             return true;
         }
 
