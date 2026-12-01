@@ -25,7 +25,7 @@ namespace GameBoost
                 using (var s = typeof(RgbDetect).Assembly.GetManifestResourceStream("rgb_ids.gz"))
                 using (var gz = new GZipStream(s, CompressionMode.Decompress)) using (var r = new StreamReader(gz))
                 {
-                    string l; while ((l = r.ReadLine()) != null) { int i = l.IndexOf('|'); if (i > 0 && !ids.ContainsKey(l.Substring(0, i))) ids[l.Substring(0, i)] = l.Substring(i + 1); }
+                    string l; while ((l = r.ReadLine()) != null) { var p = l.Split('|'); if (p.Length >= 2 && !ids.ContainsKey(p[0])) ids[p[0]] = p[1]; }
                 }
             }
             catch { }

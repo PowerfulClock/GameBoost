@@ -1,8 +1,8 @@
 {
-  "version": "11.5",
+  "version": "11.6",
   "date": "2026-11-30",
-  "notes": "Cooling: Intel CPU limits fixed. GameBoost now uses the exact limit stored in your Intel CPU whenever it can read it (with accurate CPU temperature on), and otherwise a safe value per generation (Core 12th-14th gen: 100 \u00b0C, Core Ultra 200S desktop: 105 \u00b0C, other Core Ultra: 100 \u00b0C). Previously a placeholder could override the Core Ultra value.",
-  "size": 4127232,
-  "sha256": "c0e6a22a374ac6888e6347d96aa7801e2ee4589764777f7c9f744c4cbf9b522b",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.5.exe"
+  "notes": "Graphics card RGB: GameBoost now talks to the card's own lighting chip (Gigabyte RGB Fusion 2 and older Fusion cards), and the scan tells you exactly which card and brand you have if its lighting isn't supported yet.",
+  "size": 4137984,
+  "sha256": "a26ec8401fdbe3f6584f8954bc9126e62e6d47c79136c9aed1bf34c7d5c5adc6",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.6.exe"
 }
