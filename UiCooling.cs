@@ -314,19 +314,25 @@ namespace GameBoost
                     int lim = hw != null ? hw.GpuTempLimit : 88; int want;
                     if (double.IsNaN(gt)) { readFails++; if (readFails < 3 && fanApplied >= 0) { want = fanApplied; msg = "Temperature read skipped, holding " + fanApplied + "%."; } else { want = -1; msg = "Couldn't read GPU temperature, so control went back to Auto for safety."; mc = Theme.Warn; } }
                     else if (gt >= Math.Min(lim - 5, ThermalLimits.Emergency(true)) || thermalHit) { readFails = 0; want = 100; if (lastWant != 100) Log("Fans to 100%: " + (thermalHit ? "confirmed GPU throttling" : "GPU at " + gt + " °C (guard " + ThermalLimits.Emergency(true) + " °C)")); msg = thermalHit ? "GPU reported heat throttling, so fans are at 100% to stop it." : "Safety: " + gt + " °C reached the " + ThermalLimits.Emergency(true) + " °C guard, fans at 100%."; mc = Color.FromArgb(255, 95, 95); }
-                    else if (fanStopOn && !cardKeepsSpinning && fanMode != 4 && (idleStop ? gt < RESUME_AT : gt <= STOP_BELOW)) { readFails = 0; if (!idleStop) { idleStop = true; Log("GPU at " + gt.ToString("0") + " °C: fans handed to the card's idle fan-stop until " + RESUME_AT + " °C."); } want = -1;
-                        // The card is in charge here. If its own idle mode keeps the fans running instead of stopping them, the curve is the better choice
+                    else if (fanMode != 4 && (idleStop ? gt < RESUME_AT : gt <= STOP_BELOW))
+                    {
+                        // GPU is cool. Fan stop ON: fans stop. Fan stop OFF: the card's own default idle speed.
+                        readFails = 0;
+                        if (!idleStop) { idleStop = true; idleSpinSince = DateTime.MinValue; Log("GPU at " + gt.ToString("0") + " °C: " + (fanStopOn ? "letting the fans stop" : "fans handed to the card's own idle setting") + " until " + RESUME_AT + " °C."); }
                         bool spinning = rpm >= 0 ? rpm > 0 : !double.IsNaN(fs) && fs >= 1;
-                        if (!spinning) idleSpinSince = DateTime.MinValue; else if (idleSpinSince == DateTime.MinValue) idleSpinSince = DateTime.Now;
-                        double spunFor = idleSpinSince == DateTime.MinValue ? 0 : (DateTime.Now - idleSpinSince).TotalSeconds;
-                        if (false) // user preference: at idle the card runs its own default (it idles around 47%), GameBoost never takes over
+                        if (!fanStopOn) { want = -1; msg = "GPU is cool (" + gt.ToString("0") + " °C): the card's own idle setting is running the fans" + (double.IsNaN(fs) ? "" : " at " + fs + "%") + ". Your curve takes over at " + RESUME_AT + " °C."; }
+                        else
                         {
-                            cardKeepsSpinning = true; Settings.Set("cardNoIdleStop", 1); idleStop = false; idleSpinSince = DateTime.MinValue; fanSetAt = DateTime.Now;
-                            Log("The card's own idle mode kept the fans at " + fs + "% instead of stopping them, so GameBoost's curve now applies at idle too.");
-                            want = Math.Max(gpuFanMin, fanMode == 5 ? CurveLevel(gpuCustom, gt) : CurveLevel(ThermalLimits.Curve(fanMode, true), gt));
+                            // Some cards (ZOTAC seen) never stop on their own idle setting but do stop at their lowest manual speed
+                            bool low = Settings.GetInt("gpuIdleLow", 0) == 1;
+                            if (!low)
+                            {
+                                if (!spinning) idleSpinSince = DateTime.MinValue; else if (idleSpinSince == DateTime.MinValue) idleSpinSince = DateTime.Now;
+                                if (idleSpinSince != DateTime.MinValue && (DateTime.Now - idleSpinSince).TotalSeconds > 30) { low = true; Settings.Set("gpuIdleLow", 1); Log("The card's own idle setting kept the fans spinning, so GameBoost now uses the card's lowest speed at idle, which lets them stop."); }
+                            }
+                            want = low ? 30 : -1;
+                            msg = spinning ? "Fan stop: GPU is cool (" + gt.ToString("0") + " °C), letting the fans wind down." : "Fan stop: GPU is cool (" + gt.ToString("0") + " °C), fans are stopped. Your curve takes over at " + RESUME_AT + " °C.";
                         }
-                        else msg = spinning ? "GPU is cool (" + gt.ToString("0") + " °C): the card's own idle setting is running the fans at " + fs + "%. GameBoost's curve takes over at " + RESUME_AT + " °C."
-                                            : "Fan stop: GPU is cool (" + gt.ToString("0") + " °C), fans are stopped. GameBoost's curve takes over at " + RESUME_AT + " °C.";
                     }
                     else { readFails = 0; if (idleStop) { idleStop = false; fanSetAt = DateTime.Now; Log("GPU at " + gt.ToString("0") + " °C: GameBoost fan curve active again."); } want = Math.Max(gpuFanMin, fanMode == 4 ? fanFixed : CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
                     // Some cards (ZOTAC RTX 30 Trinity / AMP among them) blast their fans to 100% in firmware once the core reaches a set
@@ -343,7 +349,7 @@ namespace GameBoost
                     lastWant = want;
                     // Fans reporting 0% while GameBoost has them on manual: re-apply, then hand back to the card if it refuses
                     bool stopped = rpm >= 0 ? rpm == 0 : !double.IsNaN(fs) && fs < 1;
-                    if (stopped && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 8) zeroStreak++; else zeroStreak = 0;
+                    if (stopped && !idleStop && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 8) zeroStreak++; else zeroStreak = 0;
                     // Fans much faster than GameBoost asked for? Something else is overriding them.
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     // The card's firmware has taken the fans although the driver still says "manual": shake it loose by handing the fans

@@ -1,8 +1,8 @@
 {
-  "version": "12.6",
+  "version": "12.7",
   "date": "2026-12-01",
-  "notes": "GPU fan: when the GPU is cool, the card's own default idle behavior is used again (about 47% on ZOTAC cards); GameBoost no longer takes over at idle. Your curve still runs once the GPU warms up.",
-  "size": 4158464,
-  "sha256": "55e580aa654395be07adfd21fb8cbff012ca7b579f3c38ab27757cb06d4abdda",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.6.exe"
+  "notes": "GPU fan: 'Let fans stop when GPU is cool' now really stops them (on cards whose own idle setting keeps spinning, GameBoost uses the lowest speed, which lets them stop). With it off, the card's own idle speed is used.",
+  "size": 4158976,
+  "sha256": "4f4ca8961b25a467ec259dae9a43c1dd15cf967bdfd6528de5fccc009946d406",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.7.exe"
 }
