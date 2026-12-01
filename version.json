@@ -1,8 +1,8 @@
 {
-  "version": "12.7",
+  "version": "12.8",
   "date": "2026-12-01",
-  "notes": "GPU fan: 'Let fans stop when GPU is cool' now really stops them (on cards whose own idle setting keeps spinning, GameBoost uses the lowest speed, which lets them stop). With it off, the card's own idle speed is used.",
-  "size": 4158976,
-  "sha256": "4f4ca8961b25a467ec259dae9a43c1dd15cf967bdfd6528de5fccc009946d406",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.7.exe"
+  "notes": "GPU fan: found the cause of the 100% blasts. The card's hottest internal sensor (GDDR6X memory) reaches ~103 \u00b0C while the core is only ~73 \u00b0C, and the firmware then forces full speed. GameBoost now watches that sensor and raises the fans smoothly from 94 \u00b0C so the card never gets there. VRAM reading corrected.",
+  "size": 4160000,
+  "sha256": "1106df289cf10ca39714ba1d604ec275f95325aec1587f887768957a86fa58ae",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.8.exe"
 }

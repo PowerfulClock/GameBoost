@@ -337,6 +337,14 @@ namespace GameBoost
                     else { readFails = 0; if (idleStop) { idleStop = false; fanSetAt = DateTime.Now; Log("GPU at " + gt.ToString("0") + " °C: GameBoost fan curve active again."); } want = Math.Max(gpuFanMin, fanMode == 4 ? fanFixed : CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
                     // Some cards (ZOTAC RTX 30 Trinity / AMP among them) blast their fans to 100% in firmware once the core reaches a set
                     // temperature, whatever software asks. Once that point is known, ramp up just before it so the card never gets there.
+                    // The card's firmware blasts the fans to 100% when its hottest internal sensor (GDDR6X memory / hot spot) passes ~103 °C,
+                    // even with the core at 70 °C. Ramp up smoothly from 94 °C on that sensor so it never gets there.
+                    double hottest = NvFan.Hottest;
+                    if (!double.IsNaN(hottest) && hottest > (double.IsNaN(gt) ? 0 : gt) + 8 && want >= 0 && !idleStop && fanMode != 4 && hottest >= 94)
+                    {
+                        int g2 = (int)Math.Min(95, 60 + (hottest - 94) * 4);
+                        if (g2 > want) { if (lastGuardLog.AddMinutes(5) < DateTime.Now) { lastGuardLog = DateTime.Now; Log("GPU memory / hot spot at " + hottest.ToString("0") + " °C (core " + gt.ToString("0") + " °C): fans raised to " + g2 + "% so the card doesn't force 100% at about 103 °C."); } want = g2; }
+                    }
                     int fwT = 0; // learning turned off: the blasts aren't tied to one temperature
                     if (fwT >= 55 && want >= 0 && !idleStop && fanMode != 4 && gt >= fwT - 6)
                     {
