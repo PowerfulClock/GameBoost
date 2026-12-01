@@ -1,8 +1,8 @@
 {
-  "version": "11.3",
+  "version": "11.4",
   "date": "2026-11-30",
-  "notes": "RGB: graphics card lighting. GameBoost now controls NVIDIA GPU lighting through NVIDIA's own lighting interface built into the driver (the GeForce logo / light bar on Founders Edition cards and partner cards that use it): Static color, brightness and Off, with white handled by the card's white LED. If your card's lighting uses the card maker's own chip instead, the scan tells you.",
-  "size": 4126720,
-  "sha256": "da6b420d1a4f56c8191cdcab7e28624ecfd6d3344988c36c4149e7f54da33393",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.3.exe"
+  "notes": "Cooling: CPU temperature limits are now per model (Ryzen 5000: 90 \u00b0C, 5600X: 95 \u00b0C, Ryzen 7000/9000: 95 \u00b0C, X3D: 89-90 \u00b0C, Intel: read from the CPU) and used consistently everywhere, so CPU-following fans reach full speed well before your CPU's real limit.",
+  "size": 4127232,
+  "sha256": "b40061e6844c69b5fdd36b0e0a11c0a48e49bcae28e7fe1bb4b8cb3081658c8e",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.4.exe"
 }

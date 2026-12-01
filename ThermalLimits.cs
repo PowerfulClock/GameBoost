@@ -39,7 +39,8 @@ namespace GameBoost
             string n = CpuName;
             if (n.Contains("X3D")) { CpuLimit = Regex.IsMatch(n, @"\b5\d{3}X3D") ? 90 : 89; CpuSource = "X3D chips run cooler limits"; }
             else if (Regex.IsMatch(n, @"Ryzen.*\b[79]\d{3}")) { CpuLimit = 95; CpuSource = "Ryzen 7000/9000 limit (95 °C by design)"; }
-            else if (n.Contains("Ryzen")) { CpuLimit = 90; CpuSource = "older Ryzen boosts less above ~75-80 °C"; }
+            else if (Regex.IsMatch(n, @"Ryzen.*\b5\d{3}")) { CpuLimit = Regex.IsMatch(n, @"\b5600X\b") ? 95 : 90; CpuSource = "AMD's rated limit for Ryzen 5000"; }
+            else if (n.Contains("Ryzen")) { CpuLimit = 95; CpuSource = "AMD's rated limit for this Ryzen"; }
             else if (n.IndexOf("Ultra", StringComparison.OrdinalIgnoreCase) >= 0) { CpuLimit = 105; CpuSource = "Intel Core Ultra TjMax"; }
             else { CpuLimit = 100; CpuSource = "Intel TjMax"; }
             if (CpuTemp.TjMax > 70 && CpuTemp.TjMax <= 115 && !n.Contains("Ryzen")) { CpuLimit = (int)CpuTemp.TjMax; CpuSource = "read from your CPU"; }

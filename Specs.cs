@@ -27,6 +27,7 @@ namespace GameBoost
         {
             get
             {
+                ThermalLimits.Load(); if (ThermalLimits.CpuName.Length > 0) return ThermalLimits.CpuLimit; // one source of truth
                 if (CpuName.Contains("X3D")) return 89;
                 if (IsRyzen) return 95;
                 if (CpuName.IndexOf("Ultra", StringComparison.OrdinalIgnoreCase) >= 0) return 105;
