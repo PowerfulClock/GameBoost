@@ -1,8 +1,8 @@
 {
-  "version": "11.9",
+  "version": "12.0",
   "date": "2026-12-01",
-  "notes": "Graphics card RGB for ZOTAC GAMING RTX 30/40 cards (Spectra lighting): static, breathing, fade, flashing, random, slide, rainbow, marquee, drip, duet, off.",
-  "size": 4148224,
-  "sha256": "a232b5ba115911cce751ce1eef2f9714a460aeea9b9100c1e3af300307d3ce06",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.9.exe"
+  "notes": "GPU fan: detects ZOTAC FireStorm overriding the fans, and logs every GPU sensor at the moment the card takes over so the cause can be pinned down.",
+  "size": 4148736,
+  "sha256": "045d6704bef46cc39e2ac0bb4c54a9a9a1a9d128814971dffd12774083d5e03c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.0.exe"
 }

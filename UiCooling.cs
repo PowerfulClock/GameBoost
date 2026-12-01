@@ -339,9 +339,10 @@ namespace GameBoost
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     if (overrideStreak == 3)
                     {
-                        string[] rivals = { "MSIAfterburner", "NVIDIA App", "nvcontainer_tuning", "GPUTweakIII", "ArmouryCrate", "FanControl", "EVGAPrecisionX1", "SignalRgb", "iCUE", "CAM", "ThrottleStop" };
+                        string[] rivals = { "MSIAfterburner", "NVIDIA App", "nvcontainer_tuning", "GPUTweakIII", "ArmouryCrate", "FanControl", "EVGAPrecisionX1", "SignalRgb", "iCUE", "CAM", "ThrottleStop", "FireStorm", "Firestorm" };
                         var running = System.Diagnostics.Process.GetProcesses().Select(p => { try { return p.ProcessName; } catch { return ""; } }).Where(n => rivals.Any(r => n.IndexOf(r, StringComparison.OrdinalIgnoreCase) >= 0)).Distinct().ToList();
                         string why = !double.IsNaN(vram) && vram >= 90 ? ". The card's firmware is protecting its VRAM (memory) at " + vram.ToString("0") + " °C, which is normal for GDDR6X under load" : !double.IsNaN(hot) && hot >= 95 ? ". The card's firmware is protecting its hot spot at " + hot.ToString("0") + " °C" : "";
+                        if (NvFan.Raw.Length > 0) Log("GPU sensors when the fans jumped: " + NvFan.Raw + "  (hot spot " + (double.IsNaN(hot) ? "n/a" : hot.ToString("0")) + ", VRAM " + (double.IsNaN(vram) ? "n/a" : vram.ToString("0")) + " °C)");
                         Log("GPU fans at " + fs + "% but GameBoost asked for " + fanApplied + "% at " + gt.ToString("0") + " °C" + why + (why.Length > 0 ? "." : running.Count > 0 ? ". Another fan tool is running: " + string.Join(", ", running) + ". Close it or set its fan control to default." : ". The card's firmware or another app is overriding fan control."));
                         msg = "Fans at " + fs + "% but GameBoost asked for " + fanApplied + "%" + (running.Count > 0 ? ": " + string.Join(", ", running) + " is also controlling fans." : why.Length > 0 ? why.Replace(". The", ": the") : ": something else is overriding them (see Activity)."); mc = Theme.Warn;
                     }
