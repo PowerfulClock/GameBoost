@@ -40,26 +40,37 @@ namespace GameBoost
 
 
         // ---------------- worker ----------------
+        DateTime rgbJobStart = DateTime.MaxValue, rgbLastProblem = DateTime.MinValue;
         void RgbRun(Action a)
         {
+            // A lighting chip that stops answering can block its write forever; if a job hangs, start a fresh worker
+            if (rgbQ != null && (DateTime.Now - rgbJobStart).TotalSeconds > 4)
+            {
+                rgbQ.CompleteAdding(); rgbQ = null; rgbJobStart = DateTime.MaxValue; rgbFxBusy = false;
+                RgbProblem("A lighting controller stopped responding for a moment; GameBoost carried on without waiting for it.");
+            }
             if (rgbQ == null)
             {
-                rgbQ = new BlockingCollection<Action>();
+                var q = rgbQ = new BlockingCollection<Action>();
                 rgbThread = new Thread(() =>
                 {
-                    foreach (var job in rgbQ.GetConsumingEnumerable())
+                    foreach (var job in q.GetConsumingEnumerable())
                     {
-                        try { job(); var prob = rgbCli != null ? rgbCli.TakeProblem() : null; if (prob != null) Ui(() => { Notify(prob, Theme.Warn); RgbUpdateTop(prob); }); }
-                        catch (Exception ex)
-                        {
-                            if (rgbCli != null && !rgbCli.Connected && rgbState == 3)
-                            { rgbState = 4; try { BeginInvoke((Action)(() => { RgbUpdateTop("Lost connection to the RGB engine: " + ex.Message); })); } catch { } }
-                        }
+                        rgbJobStart = DateTime.Now;
+                        try { job(); var prob = rgbCli != null ? rgbCli.TakeProblem() : null; if (prob != null) RgbProblem(prob); }
+                        catch (Exception ex) { RgbProblem("RGB: " + ex.Message); }
+                        finally { rgbJobStart = DateTime.MaxValue; }
                     }
                 }) { IsBackground = true, Name = "RGB" };
                 rgbThread.Start();
             }
             if (rgbQ.Count < 50) rgbQ.Add(a);
+        }
+        // At most one message every 15 s, and never a rebuild of the page (that made dropdowns unusable)
+        void RgbProblem(string msg)
+        {
+            if ((DateTime.Now - rgbLastProblem).TotalSeconds < 15) return; rgbLastProblem = DateTime.Now;
+            Ui(() => Notify(msg, Theme.Warn));
         }
         void Ui(Action a) { try { if (!IsDisposed) BeginInvoke(a); } catch { } }
 
@@ -75,7 +86,9 @@ namespace GameBoost
                     var devs = rgbState == 3 && !rgbTempOn && rgbCli != null ? rgbDevs.Where(d => SoftFx.Is(d.Mode)).ToList() : null;
                     if (devs == null || devs.Count == 0) { Thread.Sleep(500); continue; }
                     Thread.Sleep(40);
-                    if (rgbFxBusy) continue; rgbFxBusy = true;
+                    if (rgbFxBusy && (DateTime.Now - rgbJobStart).TotalSeconds > 4) RgbRun(() => { });
+                    if (rgbFxBusy || (rgbQ != null && rgbQ.Count > 0)) continue; // your clicks always go first
+                    rgbFxBusy = true;
                     double t = rgbFxClock.Elapsed.TotalSeconds;
                     RgbRun(() => { try { foreach (var d in devs) { var m = d.Mode; if (SoftFx.Is(m) && rgbCli != null) rgbCli.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t)); } } finally { rgbFxBusy = false; } });
                 }

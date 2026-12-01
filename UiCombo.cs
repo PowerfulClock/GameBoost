@@ -87,7 +87,7 @@ namespace GameBoost
             dd = new ToolStripDropDown { Padding = Padding.Empty, Margin = Padding.Empty, AutoSize = false, Size = list.Size, DropShadowEnabled = true, Renderer = new FlatRenderer(), BackColor = Theme.Card2 };
             dd.Items.Add(host);
             using (var path = Theme.RR(new RectangleF(0, 0, width, height), 10)) dd.Region = new Region(path);
-            dd.Closed += (o, e) => { AnimOpen(false); var d = dd; dd = null; BeginInvoke((Action)(() => { try { d.Dispose(); } catch { } })); Invalidate(); };
+            dd.Closed += (o, e) => { AnimOpen(false); var d = dd; dd = null; try { if (!IsDisposed && IsHandleCreated) BeginInvoke((Action)(() => { try { d.Dispose(); } catch { } })); else d.Dispose(); } catch { } if (!IsDisposed) Invalidate(); };
             // Open below, or above when there's no room
             var scr = Screen.FromControl(this).WorkingArea; var below = PointToScreen(new Point(0, Height + 4));
             bool up = below.Y + height > scr.Bottom && PointToScreen(Point.Empty).Y - height - 4 > scr.Top;
@@ -99,7 +99,7 @@ namespace GameBoost
             Anim.Tween(0, 1, 160, v => { if (dd != null && !dd.IsDisposed) { dd.Opacity = v; list.Reveal = v; list.Invalidate(); } });
         }
         public void CloseList() { if (dd != null) dd.Close(); }
-        internal void Pick(int i) { CloseList(); SelectedIndex = i; Focus(); }
+        internal void Pick(int i) { CloseList(); if (IsDisposed) return; SelectedIndex = i; if (!IsDisposed && CanFocus) Focus(); }
 
         class FlatRenderer : ToolStripRenderer
         {
