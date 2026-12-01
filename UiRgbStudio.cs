@@ -151,6 +151,11 @@ namespace GameBoost
             if (rgbState == 1 || rgbState == 2) return;
             // Old OpenRGB engine files from v9.5-9.8 aren't used any more
             if (RgbEngine.Installed) { try { RgbEngine.Uninstall(); } catch { } }
+            if (RgbDetect.FusionRunning() && Settings.GetInt("rgbCloseFusion", 0) != 1)
+            {
+                if (MessageBox.Show(this, "Gigabyte RGB Fusion is still running in the background (GvLedServices). Even with its window closed it keeps rewriting your lights, so GameBoost's colors get overwritten.\n\nClose it now, and automatically whenever GameBoost takes over RGB?\n(RGB Fusion itself stays installed; you can still open it any time.)", "GameBoost RGB", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                    Settings.Set("rgbCloseFusion", 1);
+            }
             Settings.Set("rgbOn", 1); rgbState = 0; RgbConnect(false, false, true);
         }
 

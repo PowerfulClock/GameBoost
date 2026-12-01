@@ -1,8 +1,8 @@
 {
-  "version": "10.0",
+  "version": "10.1",
   "date": "2026-11-30",
-  "notes": "RGB: the motherboard device now shows a Details section (controller, firmware, matched board layout, zones, and whether Windows accepted the lighting commands) with a Copy details button, to pin down why changes don't show.",
-  "size": 3995136,
-  "sha256": "198820da5cbf7fd215371dad75f1cef24dfded7ddd17dfb422f6557171c5e19c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.0.exe"
+  "notes": "RGB: Gigabyte RGB Fusion keeps a hidden background helper (GvLedServices) running after you close its window, and it kept overwriting GameBoost's colors. GameBoost now detects it and, with your OK, closes it whenever it takes over RGB.",
+  "size": 3996160,
+  "sha256": "1bfd995547365170f28604a45028c07f5b019b31257b36442a35bf9e82588e7a",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.1.exe"
 }

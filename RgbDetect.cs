@@ -36,11 +36,15 @@ namespace GameBoost
         {
             new[] { "ArmouryCrate", "ASUS Armoury Crate" }, new[] { "LightingService", "ASUS Aura" }, new[] { "AuraService", "ASUS Aura" },
             new[] { "iCUE", "Corsair iCUE" }, new[] { "MSI.CentralServer", "MSI Center" }, new[] { "MysticLight", "MSI Mystic Light" }, new[] { "LEDKeeper2", "MSI Mystic Light" },
-            new[] { "RGBFusion", "Gigabyte RGB Fusion" }, new[] { "GCC", "Gigabyte Control Center" }, new[] { "Polychrome", "ASRock Polychrome" },
+            new[] { "RGBFusion", "Gigabyte RGB Fusion" }, new[] { "GvLedServices", "RGB Fusion background service" }, new[] { "RunLed", "RGB Fusion" }, new[] { "GCC", "Gigabyte Control Center" }, new[] { "Polychrome", "ASRock Polychrome" },
             new[] { "SignalRgb", "SignalRGB" }, new[] { "SignalRgbLauncher", "SignalRGB" }, new[] { "NZXT CAM", "NZXT CAM" }, new[] { "L-Connect 3", "Lian Li L-Connect" }, new[] { "LConnect3", "Lian Li L-Connect" },
             new[] { "RazerAppEngine", "Razer Synapse" }, new[] { "Razer Synapse", "Razer Synapse" }, new[] { "lghub", "Logitech G HUB" }, new[] { "SteelSeriesGG", "SteelSeries GG" },
             new[] { "TTRGBPLUS", "Thermaltake TT RGB Plus" }, new[] { "MasterPlus", "Cooler Master MasterPlus" }, new[] { "HyperX NGENUITY", "HyperX NGENUITY" }, new[] { "OpenRGB", "OpenRGB" },
         };
+        // Gigabyte RGB Fusion keeps a background helper running that rewrites the lights even after its window is closed
+        public static readonly string[] FusionProcs = { "GvLedServices", "RGBFusion", "RunLed", "SelLed", "SelLedV2" };
+        public static bool FusionRunning() { return FusionProcs.Any(n => System.Diagnostics.Process.GetProcessesByName(n).Length > 0); }
+        public static void CloseFusion() { foreach (var n in FusionProcs) foreach (var p in System.Diagnostics.Process.GetProcessesByName(n)) { try { p.Kill(); p.WaitForExit(2000); } catch { } } }
         public static List<string> RunningRivals()
         {
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

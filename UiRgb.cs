@@ -85,6 +85,7 @@ namespace GameBoost
             RgbRun(() =>
             {
                 if (rgbCli != null) { rgbCli.Dispose(); rgbCli = null; }
+                if (Settings.GetInt("rgbCloseFusion", 0) == 1 && RgbDetect.FusionRunning()) { RgbDetect.CloseFusion(); Thread.Sleep(500); }
                 var cli = new RgbIo(); cli.Connect(); rgbCli = cli;
                 List<RgbDevice> devs = cli.Devices();
                 if (devs.Count == 0)
