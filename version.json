@@ -1,8 +1,8 @@
 {
-  "version": "12.5",
+  "version": "12.6",
   "date": "2026-12-01",
-  "notes": "RGB: keyboards and mice. Corsair mice (Harpoon, M65, Ironclaw, Katar, M55, Scimitar, Dark Core and more) and SteelSeries keyboards (Apex 3, Apex 3 TKL, Apex 5, Apex 7, Apex Pro) can now be set to any color or any of GameBoost's 14 lighting patterns.",
-  "size": 4158976,
-  "sha256": "0b9bb10be3e9f92555a37844890e47cae75d784f1b713f5b4ec8a42c6d46c242",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.5.exe"
+  "notes": "GPU fan: when the GPU is cool, the card's own default idle behavior is used again (about 47% on ZOTAC cards); GameBoost no longer takes over at idle. Your curve still runs once the GPU warms up.",
+  "size": 4158464,
+  "sha256": "55e580aa654395be07adfd21fb8cbff012ca7b579f3c38ab27757cb06d4abdda",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.6.exe"
 }
