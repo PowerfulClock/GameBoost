@@ -89,7 +89,7 @@ namespace GameBoost
         }
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; g.Clear(Parent.BackColor); Theme.Hq(g);
+            if (Parent == null) return; var g = e.Graphics; g.Clear(Parent.BackColor); Theme.Hq(g);
             var r = new RectangleF(0, 1, Width - 1, Height - 2);
             using (var p = Theme.RR(r, r.Height / 2)) using (var b = new SolidBrush(Theme.Card2)) g.FillPath(b, p);
             if (v > .005f)
