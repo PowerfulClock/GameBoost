@@ -116,6 +116,7 @@ namespace GameBoost
         {
             if (rgbCli == null) return;
             if (!rgbCli.Connected) throw new Exception("disconnected");
+            if (Settings.GetInt("rgbCloseFusion", 0) == 1 && RgbDetect.FusionRunning()) { RgbDetect.CloseFusion(); foreach (var d in rgbDevs.ToList()) { try { RgbRestoreDevice(d); } catch { } } }
             rgbCli.Poll();
             if (rgbCli.ListChanged)
             {
