@@ -47,7 +47,25 @@ namespace GameBoost
         public static bool Exists() { string o; return Run("/Query /TN " + Task, out o) == 0; }
         public static string Enable()
         {
-            string o; int c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0001:00 /TR \"\\\"" + Application.ExecutablePath + "\\\" --startup\"", out o);
+            string o; int c;
+            try
+            {
+                string user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+                string xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"
+                    + "<Triggers><LogonTrigger><Enabled>true</Enabled><UserId>" + System.Security.SecurityElement.Escape(user) + "</UserId><Delay>PT20S</Delay></LogonTrigger></Triggers>"
+                    + "<Principals><Principal id=\"Author\"><UserId>" + System.Security.SecurityElement.Escape(user) + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>"
+                    + "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
+                    + "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>6</Priority><StartWhenAvailable>true</StartWhenAvailable><RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>"
+                    + "<IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd></IdleSettings><Enabled>true</Enabled></Settings>"
+                    + "<Actions Context=\"Author\"><Exec><Command>\"" + System.Security.SecurityElement.Escape(Application.ExecutablePath) + "\"</Command><Arguments>--startup</Arguments></Exec></Actions></Task>";
+                string tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GameBoostTask.xml");
+                System.IO.File.WriteAllText(tmp, xml, System.Text.Encoding.Unicode);
+                c = Run("/Create /F /TN " + Task + " /XML \"" + tmp + "\"", out o);
+                try { System.IO.File.Delete(tmp); } catch { }
+                if (c == 0) { Settings.Set("taskV", 2); return null; }
+            }
+            catch { }
+            c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0000:20 /TR \"\\\"" + Application.ExecutablePath + "\\\" --startup\"", out o);
             return c == 0 ? null : o.Trim();
         }
         public static void Disable() { string o; Run("/Delete /F /TN " + Task, out o); }

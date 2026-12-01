@@ -114,6 +114,7 @@ namespace GameBoost
         void RgbConnect(bool restart, bool rescan, bool restoreSaved = false)
         {
             if (rgbState == 1) return;
+            if (rescan) Settings.Set("gpuI2cBad", 0);
             if (Settings.GetInt("rgbCloseFusion", 0) != 1 && RgbDetect.FusionRunning() && Visible && WindowState != FormWindowState.Minimized)
             {
                 if (MessageBox.Show(this, "Gigabyte RGB Fusion is running in the background (GvLedServices). It keeps rewriting your lights, so anything GameBoost sets gets undone straight away.\n\nClose it now, and automatically whenever GameBoost controls RGB?\n(RGB Fusion stays installed.)", "GameBoost RGB", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
@@ -134,6 +135,7 @@ namespace GameBoost
                     {
                         RgbUpdateTop(); RgbRefreshEditor();
                         string steps = RgbIo.LastLog.Trim();
+                        if (!restart && !rescan && restoreSaved && rgbBootTries > 0 && rgbBootTries < 4) return; // boot retry will try again
                         if (!restart && !rescan && restoreSaved) { Notify("RGB: no lighting controller answered at startup. Open the RGB page and press Try again.", Theme.Warn); return; }
                         if (rgbBoxOpen) return; rgbBoxOpen = true;
                         try {
@@ -177,10 +179,17 @@ namespace GameBoost
         }
 
         // Called at startup when RGB control was on: restart the engine quietly and put the saved lighting back
+        int rgbBootTries;
         void RgbAutoStart()
         {
             if (Settings.GetInt("rgbOn", 0) != 1) return;
-            RgbConnect(false, false, true);
+            rgbBootTries++; RgbConnect(false, false, true);
+            Anim.Delay(25000, () =>
+            {
+                if (Settings.GetInt("rgbOn", 0) != 1) return;
+                if (rgbState == 3 && rgbDevs.Count > 0) { if (rgbBootTries == 1) { rgbBootTries = 9; RgbRun(() => { foreach (var d in rgbDevs.ToList()) { try { RgbRestoreDevice(d); } catch { } } }); } }
+                else if (rgbBootTries < 4 && rgbState != 1 && rgbState != 2) RgbAutoStart();
+            });
         }
 
         // ---------------- "All devices" card ----------------

@@ -12,6 +12,8 @@ namespace GameBoost
         {
             // RGB: restart the engine quietly and put the saved lighting back (after startup settles)
             Anim.Delay(6000, RgbAutoStart);
+            // CPU & case fan curves: the fan chip driver can still be loading right after sign-in
+            for (int i = 1; i <= 4; i++) Anim.Delay(20000 * i, () => { if (!mbReady && CpuTemp.Enabled) { try { RebuildMbCard(); if (mbReady) { Log("CPU & case fan control started"); FanTick(); } } catch (Exception ex) { Log("Fan control not ready yet: " + ex.Message); } } });
             // Overlay
             if (Settings.GetInt("overlay", 0) == 1 && overlay == null) { tOverlay.SetInstant(true); ToggleOverlay(); }
             // GPU overclock (skipped if the last restore never finished, e.g. it crashed the driver)
@@ -40,6 +42,7 @@ namespace GameBoost
             }
             // Keep the startup task pointing at this exe if it moved, and ask once on first run
             // Start with Windows is ON by default; only stays off if the user turned it off with the switch
+            if (Settings.GetInt("autostartUserOff", 0) != 1 && Settings.GetInt("taskV", 0) < 2 && AutoStart.Exists()) { var e2 = AutoStart.Enable(); if (e2 != null) Log("Couldn't update the startup task: " + e2); }
             if (Settings.GetInt("autostartUserOff", 0) != 1 && !AutoStart.IsOn())
             {
                 var err = AutoStart.Enable();
