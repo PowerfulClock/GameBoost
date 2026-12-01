@@ -109,14 +109,14 @@ namespace GameBoost
             Func<string, int, Action, ModernButton> B = (t, w, a) => { var b = new ModernButton(t, w, false, "") { Height = 34, Margin = new Padding(0, 4, 8, 0) }; b.Click += (o, e) => a(); rgbBar2.Controls.Add(b); return b; };
             switch (rgbState)
             {
-                case 1: rgbStatus.Text = "●  Installing the RGB engine..."; rgbStatus.ForeColor = Theme.Blue; break;
+                case 1: rgbStatus.Text = "●  Preparing..."; rgbStatus.ForeColor = Theme.Blue; break;
                 case 2: rgbStatus.Text = "●  Scanning your hardware..."; rgbStatus.ForeColor = Theme.Blue; break;
                 case 3:
                     rgbStatus.Text = "●  " + rgbDevs.Count + " device" + (rgbDevs.Count == 1 ? "" : "s") + " connected"; rgbStatus.ForeColor = Theme.Accent;
                     B("Rescan", 100, () => RgbConnect(true, true, true));
-                    if (!RgbEngine.UsingExternal) B("Stop", 80, RgbStopAll);
+                    B("Stop", 80, RgbStopAll);
                     break;
-                case 4: rgbStatus.Text = "●  RGB engine problem"; rgbStatus.ForeColor = Theme.Warn; B("Try again", 110, () => RgbConnect(false, false)); break;
+                case 4: rgbStatus.Text = "●  RGB problem"; rgbStatus.ForeColor = Theme.Warn; B("Try again", 110, () => RgbConnect(false, false)); break;
                 default: rgbStatus.Text = "●  Preview: not controlling your PC yet"; rgbStatus.ForeColor = Theme.Dim; break;
             }
             var riv = RgbDetect.RunningRivals();
@@ -149,21 +149,9 @@ namespace GameBoost
         void RgbSetup(bool reinstall)
         {
             if (rgbState == 1 || rgbState == 2) return;
-            bool needPawn = !CpuTemp.Installed;
-            if (needPawn && MessageBox.Show(this, "RGB memory and many motherboards are reached through the PawnIO driver, the same signed open-source driver GameBoost uses for CPU temperature and fan control.\n\n" +
-                "Note: FACEIT anti-cheat refuses to run while PawnIO is installed. If you play FACEIT games, choose No (your other RGB devices still work).\n\nInstall PawnIO now?", "GameBoost RGB", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) needPawn = false;
-            rgbState = 1; RgbUpdateTop("Preparing..."); rgbBar.Set(0);
-            new Thread(() =>
-            {
-                string err = null;
-                if (reinstall || !RgbEngine.Installed) err = RgbEngine.Install((p, t) => Ui(() => { rgbBar.Set(p / 100f); rgbProgTxt.Text = t; }));
-                if (err == null && needPawn) { Ui(() => rgbProgTxt.Text = "Installing PawnIO (approve the installer if it asks)..."); var pe = CpuTemp.Install(); if (pe != null) Ui(() => Notify("PawnIO wasn't installed: " + pe + ". RAM and some motherboard RGB won't show up.", Theme.Warn)); }
-                Ui(() =>
-                {
-                    if (err != null) { rgbState = 4; RgbEngine.Error = "Couldn't download the RGB engine: " + err; RgbUpdateTop(); return; }
-                    Settings.Set("rgbOn", 1); rgbState = 0; rgbProgTxt.Text = ""; RgbConnect(false, false);
-                });
-            }) { IsBackground = true }.Start();
+            // Old OpenRGB engine files from v9.5-9.8 aren't used any more
+            if (RgbEngine.Installed) { try { RgbEngine.Uninstall(); } catch { } }
+            Settings.Set("rgbOn", 1); rgbState = 0; RgbConnect(false, false, true);
         }
 
         // ---------------- editor (right panel) ----------------
@@ -191,8 +179,8 @@ namespace GameBoost
 
         void SetupSection()
         {
-            EdText(rgbState == 1 ? "Installing..." : rgbState == 2 ? "Scanning your hardware..." : rgbState == 4 ? "Something went wrong" : RgbEngine.Installed ? "RGB control is off" : "Set up RGB control", rgbState == 4 ? Theme.Warn : Theme.Fg, 15f, true, 0);
-            EdText(rgbState == 4 ? RgbEngine.Error : "Lets GameBoost light up the RGB in your PC: RAM, motherboard and its ARGB fan/strip headers, graphics card, AIO cooler, fan hubs, keyboard and mouse.", rgbState == 4 ? Theme.Warn : Theme.Dim, 9.5f, false, 6);
+            EdText(rgbState == 2 ? "Scanning your hardware..." : rgbState == 4 ? "Something went wrong" : Settings.GetInt("rgbOn", 0) == 1 ? "RGB control is off" : "Turn on RGB control", rgbState == 4 ? Theme.Warn : Theme.Fg, 15f, true, 0);
+            EdText(rgbState == 4 ? RgbEngine.Error : "GameBoost talks to your RGB controllers directly with its own built-in engine. Nothing else gets installed.", rgbState == 4 ? Theme.Warn : Theme.Dim, 9.5f, false, 6);
             if (rgbState == 1 || rgbState == 2)
             {
                 rgbBar.Width = EdW; rgbBar.Margin = new Padding(0, 14, 0, 0); rgbBar.Busy = rgbState == 2; rgbEd.Controls.Add(rgbBar);
@@ -201,21 +189,15 @@ namespace GameBoost
             else
             {
                 var f = EdFlow(14);
-                var b = new ModernButton(rgbState == 4 ? "Try again" : RgbEngine.Installed ? "Turn on RGB control" : "Set up RGB control", 220, true, "") { Margin = new Padding(0, 0, 8, 0) };
-                b.Click += (o, e) => { if (rgbState == 4 && RgbEngine.Installed) RgbConnect(false, false); else RgbSetup(false); }; f.Controls.Add(b);
-                if (RgbEngine.Installed)
-                {
-                    var r = new ModernButton("Remove engine", 150, false, "") { Margin = new Padding(0) };
-                    r.Click += (o, e) => { if (MessageBox.Show(this, "Remove the RGB engine from GameBoost's folder? Your lights stay as they are until the PC restarts.", "GameBoost", MessageBoxButtons.YesNo) != DialogResult.Yes) return; RgbEngine.Uninstall(); Settings.Set("rgbOn", 0); rgbState = 0; RgbUpdateTop(); RgbRefreshEditor(); };
-                    f.Controls.Add(r);
-                }
+                var b = new ModernButton(rgbState == 4 ? "Try again" : "Scan and control my RGB", 240, true, "") { Margin = new Padding(0, 0, 8, 0) };
+                b.Click += (o, e) => RgbSetup(false); f.Controls.Add(b);
             }
             EdCaps("FOUND ON THIS PC", 22);
             if (rgbFound.Count == 0) EdText(rgbScanned ? "Nothing recognised by name yet. RAM and motherboard lighting only show up in the full scan." : "Scanning...", Theme.Dim);
             foreach (var g in rgbFound.GroupBy(x => x.Category))
             {
                 EdText(g.Key, Theme.Fg, 9.5f, true, 6);
-                foreach (var x in g) EdText(x.Name + (x.Confirmed ? "  ✔" : ""), x.Confirmed ? Theme.Accent : Theme.Dim, 9f, false, 1);
+                foreach (var x in g) EdText(x.Name + (x.Native ? "   ✔ supported" : "   · not supported yet"), x.Native ? Theme.Accent : Theme.Dim, 9f, false, 1);
             }
             var line = new Panel { Height = 1, Width = EdW, BackColor = Theme.Line, Margin = new Padding(0, 22, 0, 4) }; rgbEd.Controls.Add(line);
             EdText("Try it on the preview", Theme.Fg, 12f, true, 10);
@@ -436,13 +418,19 @@ namespace GameBoost
             {
                 case "ram": { var rams = rgbDevs.Where(x => x.Type == 1).ToList(); if (rams.Count > 0) d = rams[idx % rams.Count]; break; }
                 case "gpu": d = byType(2); break;
-                case "cooler": d = byType(3); break;
+                case "cooler":
+                    {
+                        d = byType(3); if (d != null) break;
+                        var mb = byType(0); if (mb == null) break; int s = 0;
+                        for (int i = 0; i < mb.Zones.Count; i++) { var z = mb.Zones[i]; if (!z.Resizable && z.Count > 0 && z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0) { start = s; count = (int)z.Count; return mb; } s += (int)z.Count; }
+                        break;
+                    }
                 case "keyboard": d = byType(5); break;
                 case "mouse": d = byType(6); break;
                 case "mb":
                     {
                         var mb = byType(0); if (mb == null) break;
-                        var fixedZ = mb.Zones.Select((z, i) => new { z, i }).Where(x => !x.z.Resizable && x.z.Count > 0).ToList();
+                        var fixedZ = mb.Zones.Select((z, i) => new { z, i }).Where(x => !x.z.Resizable && x.z.Count > 0 && x.z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) < 0 && !x.z.Name.StartsWith("LED_C")).ToList();
                         if (fixedZ.Count == 0) { d = mb; break; }
                         var pick = fixedZ[Math.Min(idx, fixedZ.Count - 1)]; int s = 0; for (int i = 0; i < pick.i; i++) s += (int)mb.Zones[i].Count;
                         start = s; count = (int)pick.z.Count; return mb;
@@ -455,6 +443,10 @@ namespace GameBoost
                         var mb = byType(0); if (mb == null) break;
                         var hz = mb.Zones.Select((z, i) => new { z, i }).Where(x => x.z.Resizable && x.z.Count > 0).ToList();
                         if (hz.Count == 0) break;
+                        if (part == "strip")
+                        {
+                            int s1 = 0; for (int i = 0; i < mb.Zones.Count; i++) { var z = mb.Zones[i]; if (!z.Resizable && z.Count > 0 && z.Name.StartsWith("LED_C")) { start = s1; count = (int)z.Count; return mb; } s1 += (int)z.Count; }
+                        }
                         if (part == "strip") { if (hz.Count < 3) break; var zz = hz[2]; int s0 = 0; for (int i = 0; i < zz.i; i++) s0 += (int)mb.Zones[i].Count; start = s0; count = (int)zz.z.Count; return mb; }
                         // fans 0-2 front, 3-5 top/rear: header 1 drives the front, header 2 (if any) the rest
                         var zone = hz.Count >= 2 && idx >= 3 ? hz[1] : hz[0]; int group = hz.Count >= 2 && idx >= 3 ? idx - 3 : (hz.Count >= 2 ? idx : idx % 6);

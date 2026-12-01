@@ -11,18 +11,21 @@ namespace GameBoost
     static class Settings
     {
         static string FilePath { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "settings.ini"); } }
-        static Dictionary<string, string> d;
+        static Dictionary<string, string> d; static readonly object lk = new object();
         static void Load()
         {
             if (d != null) return; d = new Dictionary<string, string>();
             try { foreach (var l in File.ReadAllLines(FilePath)) { int i = l.IndexOf('='); if (i > 0) d[l.Substring(0, i)] = l.Substring(i + 1); } } catch { }
         }
-        public static string Get(string k, string def = null) { Load(); string v; return d.TryGetValue(k, out v) ? v : def; }
+        public static string Get(string k, string def = null) { lock (lk) { Load(); string v; return d.TryGetValue(k, out v) ? v : def; } }
         public static int GetInt(string k, int def) { int v; return int.TryParse(Get(k), out v) ? v : def; }
         public static void Set(string k, object v)
         {
-            Load(); d[k] = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
-            try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); File.WriteAllLines(FilePath, d.Select(x => x.Key + "=" + x.Value)); } catch { }
+            lock (lk)
+            {
+                Load(); d[k] = Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture);
+                try { Directory.CreateDirectory(Path.GetDirectoryName(FilePath)); File.WriteAllLines(FilePath, d.Select(x => x.Key + "=" + x.Value).ToArray()); } catch { }
+            }
         }
     }
 

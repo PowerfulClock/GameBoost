@@ -1,0 +1,373 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using Microsoft.Win32.SafeHandles;
+
+namespace GameBoost
+{
+    // ================= GameBoost's own RGB engine =================
+    // Talks to lighting controllers directly (no OpenRGB, nothing extra to install).
+
+    interface IRgbDriver
+    {
+        RgbDevice Device { get; }
+        void UpdateMode(int idx, RgbMode m, bool save);
+        void UpdateLeds(uint[] colors);
+        void ResizeZone(int zone, int size);
+        void Close();
+    }
+
+    // Same calls the UI already uses, routed to the native drivers
+    class RgbIo : IDisposable
+    {
+        readonly List<IRgbDriver> drivers = new List<IRgbDriver>();
+        public bool ListChanged; public uint Proto = 6; public bool Connected { get { return true; } }
+        public static string LastLog = "";
+
+        public bool Connect(int port = 0)
+        {
+            var log = new StringBuilder();
+            try { drivers.AddRange(Fusion2Usb.FindAll(log)); } catch (Exception ex) { log.AppendLine("Gigabyte scan failed: " + ex.Message); }
+            LastLog = log.ToString();
+            return true;
+        }
+        public List<RgbDevice> Devices()
+        {
+            ListChanged = false;
+            for (int i = 0; i < drivers.Count; i++) drivers[i].Device.Id = (uint)i;
+            return drivers.Select(d => d.Device).ToList();
+        }
+        IRgbDriver Of(RgbDevice d) { return d.Id < drivers.Count ? drivers[(int)d.Id] : null; }
+        public RgbDevice Refresh(RgbDevice d) { var r = Of(d); return r != null ? r.Device : d; }
+        public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
+        {
+            var r = Of(d); if (r == null) return;
+            r.UpdateMode(idx, m.Clone(), save); d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
+        }
+        public void UpdateLeds(RgbDevice d, uint[] colors) { var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone(); r.UpdateLeds(d.Colors); }
+        public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
+        public void SetCustomMode(RgbDevice d) { }
+        public void Poll() { }
+        public void Dispose() { foreach (var d in drivers) { try { d.Close(); } catch { } } drivers.Clear(); }
+    }
+
+    // ---------------- raw HID feature reports ----------------
+    class Hid : IDisposable
+    {
+        [StructLayout(LayoutKind.Sequential)] struct SP_DEVICE_INTERFACE_DATA { public int cbSize; public Guid InterfaceClassGuid; public int Flags; public IntPtr Reserved; }
+        [StructLayout(LayoutKind.Sequential)] struct HIDD_ATTRIBUTES { public int Size; public ushort VendorID, ProductID, VersionNumber; }
+        [StructLayout(LayoutKind.Sequential)] struct HIDP_CAPS { public ushort Usage, UsagePage, InputReportByteLength, OutputReportByteLength, FeatureReportByteLength; [MarshalAs(UnmanagedType.ByValArray, SizeConst = 17)] public ushort[] Reserved; public ushort a, b, c, d, e, f, g, h, i, j; }
+        [DllImport("hid.dll")] static extern void HidD_GetHidGuid(out Guid g);
+        [DllImport("hid.dll")] static extern bool HidD_GetAttributes(SafeFileHandle h, ref HIDD_ATTRIBUTES a);
+        [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(SafeFileHandle h, out IntPtr p);
+        [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(IntPtr p);
+        [DllImport("hid.dll")] static extern int HidP_GetCaps(IntPtr p, ref HIDP_CAPS c);
+        [DllImport("hid.dll")] static extern bool HidD_SetFeature(SafeFileHandle h, byte[] b, int len);
+        [DllImport("hid.dll")] static extern bool HidD_GetFeature(SafeFileHandle h, byte[] b, int len);
+        [DllImport("setupapi.dll", SetLastError = true)] static extern IntPtr SetupDiGetClassDevs(ref Guid g, IntPtr e, IntPtr w, int flags);
+        [DllImport("setupapi.dll", SetLastError = true)] static extern bool SetupDiEnumDeviceInterfaces(IntPtr h, IntPtr d, ref Guid g, int i, ref SP_DEVICE_INTERFACE_DATA data);
+        [DllImport("setupapi.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr h, ref SP_DEVICE_INTERFACE_DATA data, IntPtr detail, int size, out int req, IntPtr info);
+        [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(IntPtr h);
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr t);
+
+        public string Path; public ushort Vid, Pid, UsagePage, Usage; public int FeatureLen; SafeFileHandle h; readonly object lk = new object();
+
+        public static List<Hid> Enumerate(Func<ushort, ushort, bool> wanted)
+        {
+            var list = new List<Hid>(); Guid g; HidD_GetHidGuid(out g);
+            IntPtr set = SetupDiGetClassDevs(ref g, IntPtr.Zero, IntPtr.Zero, 0x12); if (set == new IntPtr(-1)) return list;
+            try
+            {
+                for (int i = 0; ; i++)
+                {
+                    var d = new SP_DEVICE_INTERFACE_DATA { cbSize = Marshal.SizeOf(typeof(SP_DEVICE_INTERFACE_DATA)) };
+                    if (!SetupDiEnumDeviceInterfaces(set, IntPtr.Zero, ref g, i, ref d)) break;
+                    int req; SetupDiGetDeviceInterfaceDetail(set, ref d, IntPtr.Zero, 0, out req, IntPtr.Zero);
+                    IntPtr buf = Marshal.AllocHGlobal(req + 8);
+                    try
+                    {
+                        Marshal.WriteInt32(buf, IntPtr.Size == 8 ? 8 : 6);
+                        if (!SetupDiGetDeviceInterfaceDetail(set, ref d, buf, req, out req, IntPtr.Zero)) continue;
+                        string path = Marshal.PtrToStringUni(buf + 4);
+                        var m = System.Text.RegularExpressions.Regex.Match(path ?? "", "vid_([0-9a-f]{4})&pid_([0-9a-f]{4})", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                        if (!m.Success) continue;
+                        ushort vid = Convert.ToUInt16(m.Groups[1].Value, 16), pid = Convert.ToUInt16(m.Groups[2].Value, 16);
+                        if (!wanted(vid, pid)) continue;
+                        var hd = new Hid { Path = path, Vid = vid, Pid = pid };
+                        if (hd.Open()) list.Add(hd);
+                    }
+                    finally { Marshal.FreeHGlobal(buf); }
+                }
+            }
+            finally { SetupDiDestroyDeviceInfoList(set); }
+            return list;
+        }
+
+        bool Open()
+        {
+            h = CreateFile(Path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+            if (h.IsInvalid) return false;
+            IntPtr pp;
+            if (HidD_GetPreparsedData(h, out pp))
+            {
+                var caps = new HIDP_CAPS { Reserved = new ushort[17] };
+                if (HidP_GetCaps(pp, ref caps) == 0x00110000) { UsagePage = caps.UsagePage; Usage = caps.Usage; FeatureLen = caps.FeatureReportByteLength; }
+                HidD_FreePreparsedData(pp);
+            }
+            return true;
+        }
+        // buf[0] is the report ID
+        public virtual bool SetFeature(byte[] data)
+        {
+            lock (lk)
+            {
+                var b = new byte[Math.Max(FeatureLen, data.Length)]; Array.Copy(data, b, Math.Min(data.Length, b.Length));
+                return HidD_SetFeature(h, b, b.Length);
+            }
+        }
+        public virtual byte[] GetFeature(byte reportId)
+        {
+            lock (lk)
+            {
+                var b = new byte[Math.Max(FeatureLen, 64)]; b[0] = reportId;
+                return HidD_GetFeature(h, b, Math.Max(FeatureLen, 64)) ? b : null;
+            }
+        }
+        public void Dispose() { try { if (h != null) h.Dispose(); } catch { } }
+    }
+
+    // ---------------- Gigabyte RGB Fusion 2 (USB controller on Gigabyte/AORUS motherboards) ----------------
+    // Drives the board's onboard lighting, the 12V RGB headers (LED_C / LED_CPU) and the addressable D_LED / ARGB headers
+    // where case fans, coolers and strips plug in. Board zone layouts come from OpenRGB's community-collected list.
+    class Fusion2Usb : IRgbDriver
+    {
+        const byte RID = 0xCC;
+        readonly Hid hid; readonly ushort pid; byte deviceNum, cmdFlags, stripDetect; uint calStrip0, calStrip1, calStrip2, calStrip3, calMain, effMask; int effectDisabled = -1;
+        readonly int[] argbCount = new int[6]; public RgbDevice Device { get; private set; }
+        class Z { public string Name; public int Idx; public bool Argb; public int Count; }
+        readonly List<Z> zones = new List<Z>();
+        static readonly ushort[] Pids = { 0x8297, 0x8950, 0x5702, 0x5711 };
+
+        public static List<IRgbDriver> FindAll(StringBuilder log)
+        {
+            var list = new List<IRgbDriver>();
+            foreach (var h in Hid.Enumerate((v, p) => v == 0x048D && Pids.Contains(p)))
+            {
+                if (h.UsagePage != 0xFF89 || h.Usage != 0xCC) { h.Dispose(); continue; }
+                try { var d = new Fusion2Usb(h, h.Pid); if (d.Device != null) list.Add(d); else h.Dispose(); }
+                catch (Exception ex) { log.AppendLine("Gigabyte controller init failed: " + ex.Message); h.Dispose(); }
+            }
+            return list;
+        }
+
+        Fusion2Usb(Hid h, ushort pid)
+        {
+            hid = h; this.pid = pid;
+            if (!ReadInfo()) return;
+            if ((cmdFlags & 0x02) != 0) Cc(0x48, 0);   // take the controller over from Windows Dynamic Lighting
+            for (byte r = 0x20; r <= 0x27; r++) Cc(r, 0, 0);
+            if (pid == 0x5711) for (byte r = 0x90; r <= 0x92; r++) Cc(r, 0, 0);
+            ApplyFast(); Cc(0x31, 0);                    // no music "beat" mode
+            BuildDevice();
+        }
+
+        bool Cc(byte a, byte b = 0, byte c = 0) { var buf = new byte[64]; buf[0] = RID; buf[1] = a; buf[2] = b; buf[3] = c; return hid.SetFeature(buf); }
+
+        bool ReadInfo()
+        {
+            Cc(0x60, 0); var r = hid.GetFeature(RID); if (r == null || r.Length < 64) return false;
+            deviceNum = r[2]; stripDetect = r[3]; cmdFlags = r[11];
+            argbCount[0] = r[8] & 15; argbCount[1] = r[8] >> 4; argbCount[2] = r[9] & 15; argbCount[3] = r[9] >> 4; argbCount[4] = r[10] & 15; argbCount[5] = r[10] >> 4;
+            calStrip0 = BitConverter.ToUInt32(r, 44); calStrip1 = BitConverter.ToUInt32(r, 48); calMain = BitConverter.ToUInt32(r, 52);
+            if (pid == 0x5711) { Cc(0x61, 0); var c = hid.GetFeature(RID); if (c != null && c.Length >= 20) { calStrip2 = BitConverter.ToUInt32(c, 4); calStrip3 = BitConverter.ToUInt32(c, 8); } }
+            return true;
+        }
+
+        // Board-specific zone names (I/O Cover, LED_CPU, LED_C1, D_LED1 ...) by motherboard model
+        static List<string> layouts;
+        static string BoardName()
+        {
+            try { using (var s = new System.Management.ManagementObjectSearcher("SELECT Product FROM Win32_BaseBoard")) foreach (System.Management.ManagementObject o in s.Get()) return ((o["Product"] as string) ?? "").Trim(); } catch { }
+            return "";
+        }
+        void BuildDevice()
+        {
+            if (layouts == null)
+            {
+                layouts = new List<string>();
+                try { using (var s = typeof(Fusion2Usb).Assembly.GetManifestResourceStream("gb_layouts.gz")) using (var gz = new GZipStream(s, CompressionMode.Decompress)) using (var rd = new StreamReader(gz)) { string l; while ((l = rd.ReadLine()) != null) layouts.Add(l); } } catch { }
+            }
+            string board = BoardName();
+            Func<string, string[]> find = n => layouts.Select(l => l.Split('|')).FirstOrDefault(p => p.Length == 4 && p[0].Equals(n, StringComparison.OrdinalIgnoreCase) && p[1] == deviceNum.ToString());
+            var lay = find(board);
+            if (lay == null)
+            {
+                string generic = pid == 0x5711 ? (deviceNum == 1 ? "GENERIC IT5711 MCU1 LAYOUT" : "GENERIC IT5711 LAYOUT") : pid == 0x8950 ? "GENERIC IT82950 LAYOUT" : deviceNum == 1 ? "GENERIC IT8297/IT5702 MCU1 LAYOUT" : "GENERIC IT8297/IT5702 LAYOUT";
+                lay = layouts.Select(l => l.Split('|')).FirstOrDefault(p => p.Length == 4 && p[0] == generic) ?? new[] { generic, "0", "5F", "5,0,1024,D_LED1;6,0,1024,D_LED2;0,1,1,LED 1;1,1,1,LED 2;2,1,1,LED 3;3,1,1,LED 4;4,1,1,LED 5" };
+            }
+            effMask = Convert.ToUInt32(lay[2], 16);
+            foreach (var z in lay[3].Split(';'))
+            {
+                var p = z.Split(new[] { ',' }, 4); if (p.Length < 4) continue;
+                int idx = int.Parse(p[0]), max = int.Parse(p[2]); string name = p[3].StartsWith("Name for") ? "Onboard " + p[3].Substring(9) : p[3];
+                bool argb = max > 1;
+                int saved = Settings.GetInt("gbled_" + deviceNum + "_" + idx, -1);
+                zones.Add(new Z { Name = name, Idx = idx, Argb = argb, Count = argb ? (saved >= 0 ? Math.Min(saved, max) : 0) : 1 });
+            }
+            // Gen2 ARGB headers can count their own LEDs (fans and strips identify themselves)
+            if (deviceNum == 0 && (pid == 0x5702 || pid == 0x5711 || pid == 0x8950) && (cmdFlags & 1) != 0 && stripDetect == 1) AutoCountLeds();
+
+            var dev = new RgbDevice { Type = 0, Name = (board.Length > 0 ? board : "Gigabyte motherboard") + " RGB Fusion", Vendor = "Gigabyte", Desc = "RGB Fusion 2 USB controller", Location = "USB 048D:" + pid.ToString("X4") + " #" + deviceNum };
+            Func<string, uint, uint, uint, uint, uint, uint, uint, RgbMode> M = (n, val, flags, smin, smax, bmax, cmin, cmax) => new RgbMode { Name = n, Value = (int)val, Flags = flags, SpeedMin = smin, SpeedMax = smax, Speed = smin == smax ? 0u : 4u, BrMin = 0, BrMax = bmax, Brightness = bmax, ColMin = cmin, ColMax = cmax, ColorMode = cmax > 0 ? 2u : 0u, Colors = cmax > 0 ? new List<uint> { 0xFF0000 } : new List<uint>() };
+            const uint SPEED = 1, BRIGHT = 16, PERLED = 32, MODECOL = 64, RANDOM = 128, SAVE = 256;
+            dev.Modes.Add(new RgbMode { Name = "Direct", Value = 0xFFFF, Flags = PERLED, ColorMode = 1 });
+            dev.Modes.Add(M("Static", 1, MODECOL | BRIGHT | SAVE, 0, 0, 255, 1, 1));
+            if ((effMask & 0x001) != 0) dev.Modes.Add(M("Breathing", 2, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 100, 1, 1));
+            if ((effMask & 0x008) != 0) dev.Modes.Add(M("Flashing", 3, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 255, 1, 1));
+            if ((effMask & 0x040) != 0) dev.Modes.Add(M("Double Flash", 15, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 255, 1, 1));
+            if ((effMask & 0x004) != 0) dev.Modes.Add(M("Color Cycle", 4, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
+            if ((effMask & 0x020) != 0) dev.Modes.Add(M("Wave", 6, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
+            if ((effMask & 0x010) != 0) dev.Modes.Add(M("Random", 8, BRIGHT | SAVE, 0, 0, 255, 0, 0));
+            dev.Modes.Add(new RgbMode { Name = "Off", Value = 0, Flags = 0 });
+            dev.ActiveMode = 0;
+            Device = dev; SyncZones();
+        }
+        void SyncZones()
+        {
+            var d = Device; d.Zones = zones.Select(z => new RgbZone { Name = z.Name, Type = z.Argb ? 1 : 0, Min = z.Argb ? 0u : 1u, Max = z.Argb ? (pid == 0x5711 || pid == 0x8950 ? 256u : 1024u) : 1u, Count = (uint)z.Count }).ToList();
+            int n = zones.Sum(z => z.Count); var old = d.Colors; d.Colors = new uint[n];
+            for (int i = 0; i < n; i++) d.Colors[i] = i < old.Length ? old[i] : 0x0000FF;
+            d.LedCount = n;
+        }
+
+        void AutoCountLeds()
+        {
+            int slots = pid == 0x5711 ? 4 : 2; byte[] delta = { 4, 5, 0, 1 };
+            for (int s = 0; s < slots; s++)
+            {
+                var z = zones.FirstOrDefault(x => x.Argb && x.Idx == 5 + s); if (z == null || Settings.GetInt("gbled_" + deviceNum + "_" + z.Idx, -1) >= 0) continue;
+                byte scan = (byte)(0x38 + delta[s]);
+                if (!Cc(scan, 0, 0)) continue; Thread.Sleep(700);
+                if (!Cc((byte)(scan + 2), 0, 0)) continue;
+                var r = hid.GetFeature(RID); if (r == null) continue;
+                int segs = Math.Min(15, (int)r[1]), total = 0;
+                for (int k = 0; k < segs; k++) total += r[2 + k * 2] | (r[3 + k * 2] << 8);
+                if (total > 0 && total <= 1024) z.Count = total;
+            }
+            if (zones.Any(x => x.Argb)) { SetLedCount(); Cc(0x47, 0); }
+        }
+
+        static int CountEnum(int c) { return c <= 32 ? 0 : c <= 64 ? 1 : c <= 256 ? 2 : c <= 512 ? 3 : 4; }
+        void SetLedCount()
+        {
+            var c = new int[6]; foreach (var z in zones.Where(x => x.Argb)) { int slot = z.Idx - 5; if (slot >= 0 && slot < 6) c[slot] = CountEnum(z.Count); }
+            var b = new byte[64]; b[0] = RID; b[1] = 0x34; b[2] = (byte)((c[1] << 4) | c[0]); b[3] = (byte)((c[3] << 4) | c[2]); b[4] = (byte)((c[5] << 4) | c[4]);
+            hid.SetFeature(b);
+        }
+
+        static int Bit(int hdr) { return hdr == 6 ? 0x02 : hdr == 7 ? 0x08 : hdr == 8 ? 0x10 : hdr == 9 ? 0x20 : hdr == 10 ? 0x40 : 0x01; }
+        void BuiltinEffects(int hdr, bool enable)
+        {
+            int baseMask = effectDisabled < 0 ? 0 : effectDisabled, n = enable ? baseMask & ~Bit(hdr) : baseMask | Bit(hdr);
+            if (effectDisabled >= 0 && n == effectDisabled) return;
+            effectDisabled = n; Cc(0x32, (byte)n); Thread.Sleep(50);
+        }
+
+        uint zoneMask;
+        void Effect(int led, int mode, uint speed, uint bright, bool random, uint rgb)
+        {
+            var b = new byte[64]; b[0] = RID;
+            uint z0; byte header;
+            if (led < 8) { z0 = 1u << led; header = (byte)(0x20 + led); } else { z0 = 1u << led; header = (byte)(0x90 + led - 8); }
+            zoneMask |= z0;
+            b[1] = header; BitConverter.GetBytes(z0).CopyTo(b, 2);
+            b[11] = (byte)mode; b[12] = (byte)Math.Min(255, bright); b[13] = 0;
+            uint bgr = ((rgb & 0xFF) << 16) | (rgb & 0xFF00) | ((rgb >> 16) & 0xFF); // packed R|G<<8|B<<16  ->  0x00RRGGBB
+            BitConverter.GetBytes(bgr).CopyTo(b, 14);
+            ushort p0 = 0, p1 = 0, p2 = 0, p3 = 0; byte a0 = (byte)(random ? 7 : 0), a1 = 0, a2 = 0;
+            switch (mode)
+            {
+                case 2: p0 = (ushort)(speed <= 6 ? 400 + speed * 100 : 1000 + (speed - 6) * 200); p1 = p0; p2 = 200; break;
+                case 15: b[11] = 3; a1 = 1; a2 = 2; p0 = 100; p1 = 100; p2 = (ushort)(speed * 200 + 700); break;
+                case 3: p0 = 100; p1 = 100; p2 = (ushort)(speed * 200 + 700); break;
+                case 4: p0 = (ushort)(speed * 100 + 300 + (speed > 8 ? 1300 * (speed - 8) : 0)); p1 = (ushort)(p0 - 200); a0 = 7; break;
+                case 6: p0 = (ushort)(((speed + 1) * (speed + 1) + (speed + 1) + 10) * 5 / 2); a0 = 7; a1 = 1; break;
+                case 8: p0 = 100; a0 = 1; a1 = 5; break;
+            }
+            BitConverter.GetBytes(p0).CopyTo(b, 22); BitConverter.GetBytes(p1).CopyTo(b, 24); BitConverter.GetBytes(p2).CopyTo(b, 26); BitConverter.GetBytes(p3).CopyTo(b, 28);
+            b[30] = a0; b[31] = a1; b[32] = a2;
+            hid.SetFeature(b);
+        }
+        void Apply() { var b = new byte[64]; b[0] = RID; b[1] = 0x28; BitConverter.GetBytes(zoneMask).CopyTo(b, 2); zoneMask = 0; hid.SetFeature(b); }
+        void ApplyFast() { Cc(0x28, 0xFF, (byte)(pid == 0x5711 ? 0x07 : 0x00)); }
+
+        void StripColors(int hdr, uint[] colors, int start, int count)
+        {
+            byte header = hdr == 6 ? (byte)0x59 : hdr == 7 ? (byte)0x62 : hdr == 8 ? (byte)0x63 : (byte)0x58;
+            uint cal = hdr == 6 ? calStrip1 : hdr == 7 ? calStrip2 : hdr == 8 ? calStrip3 : calStrip0;
+            int bo_r = (int)(cal >> 16) & 0xFF, bo_g = (int)(cal >> 8) & 0xFF, bo_b = (int)cal & 0xFF;
+            if (bo_r > 2 || bo_g > 2 || bo_b > 2 || bo_r == bo_g || bo_r == bo_b || bo_g == bo_b) { bo_r = 0; bo_g = 1; bo_b = 2; }
+            int sent = 0, k = 0;
+            while (k < count)
+            {
+                int n = Math.Min(19, count - k); var b = new byte[64]; b[0] = RID; b[1] = header;
+                BitConverter.GetBytes((ushort)sent).CopyTo(b, 2); b[4] = (byte)(n * 3);
+                for (int i = 0; i < n; i++)
+                {
+                    uint c = colors[start + k + i]; int off = 5 + i * 3;
+                    b[off + bo_r] = (byte)(c & 0xFF); b[off + bo_g] = (byte)((c >> 8) & 0xFF); b[off + bo_b] = (byte)((c >> 16) & 0xFF);
+                }
+                hid.SetFeature(b); sent += n * 3; k += n;
+            }
+        }
+
+        public void UpdateMode(int idx, RgbMode m, bool save)
+        {
+            var d = Device; if (idx < 0 || idx >= d.Modes.Count) return;
+            d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
+            if (m.Value == 0xFFFF) { UpdateLeds(d.Colors); }
+            else
+            {
+                bool off = m.Value == 0; int start = 0;
+                uint col = m.Colors.Count > 0 ? m.Colors[0] : 0; bool random = m.ColorMode == 3;
+                foreach (var z in zones)
+                {
+                    int st = start; start += z.Count;
+                    if (z.Argb) { if (z.Count == 0) continue; BuiltinEffects(z.Idx, true); Effect(z.Idx, off ? 1 : m.Value, m.Speed, off ? 0 : m.Brightness, random, off ? 0 : col); Apply(); }
+                    else Effect(z.Idx, off ? 1 : m.Value, m.Speed, off ? 0 : m.Brightness, random, off ? 0 : col);
+                }
+                Apply();
+            }
+            if (save) Cc(0x5E, 0); // keep it in the controller's memory (survives restarts without GameBoost)
+        }
+
+        public void UpdateLeds(uint[] colors)
+        {
+            var d = Device; d.Colors = colors; var m = d.Mode;
+            bool direct = m == null || m.Value == 0xFFFF; int start = 0;
+            if (!direct) return;
+            foreach (var z in zones)
+            {
+                int st = start; start += z.Count; if (z.Count == 0) continue;
+                if (z.Argb) { BuiltinEffects(z.Idx, false); if (st + z.Count <= colors.Length) StripColors(z.Idx, colors, st, z.Count); }
+                else if (st < colors.Length) Effect(z.Idx, 1, 0, 255, false, colors[st]);
+            }
+            Apply();
+        }
+
+        public void ResizeZone(int zone, int size)
+        {
+            if (zone < 0 || zone >= zones.Count || !zones[zone].Argb) return;
+            zones[zone].Count = Math.Max(0, Math.Min(pid == 0x5711 || pid == 0x8950 ? 256 : 1024, size));
+            Settings.Set("gbled_" + deviceNum + "_" + zones[zone].Idx, zones[zone].Count);
+            SetLedCount(); SyncZones();
+        }
+
+        public void Close() { hid.Dispose(); }
+    }
+}

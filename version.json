@@ -1,8 +1,8 @@
 {
-  "version": "9.8",
+  "version": "9.9",
   "date": "2026-11-30",
-  "notes": "Redesigned RGB page: a full-window RGB studio with a live 3D gaming PC (drag to rotate) that lights up exactly like your settings, including effects like breathing and rainbow. Pick All devices or a single device from the chips at the top, or click a part on the PC, and edit it in one clean panel on the right: effect, colors, speed, brightness, direction, zones and ARGB header LED counts. Before setup the model works as a preview.",
-  "size": 3977216,
-  "sha256": "4b3e121df91b44bf9fb3bb077f00cf6cc258bf9d999ce4c1404967f947beec1c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.8.exe"
+  "notes": "RGB now runs on GameBoost's own built-in engine: nothing else is downloaded or installed (the old OpenRGB files are removed). First supported: Gigabyte / AORUS motherboards with RGB Fusion 2, including the ARGB D_LED headers where case fans, coolers and strips plug in (LED counts are detected automatically on boards that support it), the LED_CPU / LED_C 12V RGB headers and the onboard lights, with board-specific names. Effects: Static, Breathing, Flashing, Double Flash, Color Cycle, Wave, Random, per-LED Direct control, and Save to device.",
+  "size": 3993088,
+  "sha256": "833ff362e92c9f3b7a5f6426353c30b3b60418619b5cfe8cb05189ca15e94cba",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.9.exe"
 }

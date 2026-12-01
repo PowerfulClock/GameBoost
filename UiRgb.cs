@@ -28,7 +28,7 @@ namespace GameBoost
 
     partial class MainForm
     {
-                OpenRgbClient rgbCli; List<RgbDevice> rgbDevs = new List<RgbDevice>();
+                RgbIo rgbCli; List<RgbDevice> rgbDevs = new List<RgbDevice>();
         BlockingCollection<Action> rgbQ; Thread rgbThread; volatile int rgbState; // 0 off, 1 installing, 2 starting, 3 connected, 4 failed
         System.Windows.Forms.Timer rgbTimer; bool rgbScanned; uint rgbAllColor = 0xFF0050 /* blue-ish placeholder, replaced below */; int rgbAllBright = 100; string rgbLastAll = "";
         bool rgbTempOn; int rgbTempSrc; uint rgbTempLast = 0xFFFFFFFF; HashSet<uint> rgbTempReady = new HashSet<uint>();
@@ -85,20 +85,12 @@ namespace GameBoost
             RgbRun(() =>
             {
                 if (rgbCli != null) { rgbCli.Dispose(); rgbCli = null; }
-                if (restart && !RgbEngine.UsingExternal) RgbEngine.Stop();
-                if (!RgbEngine.Start()) { rgbState = 4; Ui(() => RgbUpdateTop()); return; }
-                var cli = new OpenRgbClient(); bool ok = false;
-                for (int i = 0; i < 20 && !(ok = cli.Connect(RgbEngine.Port)); i++) Thread.Sleep(500);
-                if (!ok) { RgbEngine.Error = "Couldn't connect to the RGB engine"; rgbState = 4; Ui(() => RgbUpdateTop()); return; }
-                rgbCli = cli;
-                // The first scan can take a while (SMBus probing); wait until the device list settles
-                List<RgbDevice> devs = cli.Devices(); var t0 = DateTime.Now; int stable = 0;
-                while ((DateTime.Now - t0).TotalSeconds < 40 && stable < 3)
+                var cli = new RgbIo(); cli.Connect(); rgbCli = cli;
+                List<RgbDevice> devs = cli.Devices();
+                if (devs.Count == 0)
                 {
-                    Thread.Sleep(2000); cli.Poll();
-                    var again = cli.ListChanged || devs.Count == 0 ? cli.Devices() : devs;
-                    stable = again.Count == devs.Count && again.Count > 0 ? stable + 1 : 0; devs = again;
-                    if (devs.Count > 0 && !cli.ListChanged && (DateTime.Now - t0).TotalSeconds > 8) break;
+                    RgbEngine.Error = "GameBoost's built-in RGB engine didn't find a controller it supports yet. Right now it supports Gigabyte / AORUS motherboards with RGB Fusion 2 (their onboard lights, 12V RGB headers and ARGB headers for fans, coolers and strips). More brands are being added: send the \"Found on this PC\" list so yours is next." + (RgbIo.LastLog.Length > 0 ? "\n\n" + RgbIo.LastLog.Trim() : "");
+                    rgbState = 4; Ui(() => { RgbUpdateTop(); RgbRefreshEditor(); }); return;
                 }
                 rgbDevs = devs.OrderBy(d => TypeOrder(d.Type)).ThenBy(d => d.Name).ToList(); rgbTempReady.Clear(); rgbTempLast = 0xFFFFFFFF;
                 rgbState = 3;
@@ -111,7 +103,7 @@ namespace GameBoost
         void RgbStopAll()
         {
             rgbTimer.Stop(); Settings.Set("rgbOn", 0);
-            RgbRun(() => { if (rgbCli != null) { rgbCli.Dispose(); rgbCli = null; } RgbEngine.Stop(); rgbState = 0; Ui(() => { rgbDevs.Clear(); RgbBuildDevices(); RgbUpdateTop("Stopped. Your lights keep their current colors until the PC restarts (or until you save a lighting mode to the device)."); }); });
+            RgbRun(() => { if (rgbCli != null) { rgbCli.Dispose(); rgbCli = null; } rgbState = 0; Ui(() => { rgbDevs.Clear(); RgbBuildDevices(); RgbUpdateTop("Stopped. Your lights keep their current colors until the PC restarts (or until you save a lighting mode to the device)."); }); });
         }
 
         void RgbPoll()
@@ -131,7 +123,7 @@ namespace GameBoost
         // Called at startup when RGB control was on: restart the engine quietly and put the saved lighting back
         void RgbAutoStart()
         {
-            if (Settings.GetInt("rgbOn", 0) != 1 || !RgbEngine.Installed) return;
+            if (Settings.GetInt("rgbOn", 0) != 1) return;
             RgbConnect(false, false, true);
         }
 

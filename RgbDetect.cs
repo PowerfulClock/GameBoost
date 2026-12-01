@@ -12,7 +12,7 @@ namespace GameBoost
     // USB/HID and graphics-card matches use OpenRGB's own list of supported device IDs (built from its source),
     // so a match here means OpenRGB has a driver for that exact device. RAM and motherboard are best guesses
     // (their lighting sits on the SMBus, which only a full scan can confirm).
-    class RgbFind { public string Category, Name, Detail; public bool Confirmed; }
+    class RgbFind { public string Category, Name, Detail; public bool Confirmed, Native; }
 
     static class RgbDetect
     {
@@ -83,7 +83,7 @@ namespace GameBoost
                         if (m.Success)
                         {
                             string k = "H" + m.Groups[1].Value + m.Groups[2].Value; string n;
-                            if (ids.TryGetValue(k, out n) && seen.Add(k)) list.Add(new RgbFind { Category = Cat(n), Name = n, Detail = "USB  " + m.Groups[1].Value + ":" + m.Groups[2].Value, Confirmed = true });
+                            if (ids.TryGetValue(k, out n) && seen.Add(k)) list.Add(new RgbFind { Category = Cat(n), Name = n, Detail = "USB  " + m.Groups[1].Value + ":" + m.Groups[2].Value, Confirmed = true, Native = m.Groups[1].Value == "048D" && new[] { "8297", "8950", "5702", "5711" }.Contains(m.Groups[2].Value) });
                             continue;
                         }
                         var p = Regex.Match(id, @"^PCI\\VEN_([0-9A-F]{4})&DEV_([0-9A-F]{4})&SUBSYS_([0-9A-F]{4})([0-9A-F]{4})");
