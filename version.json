@@ -1,8 +1,8 @@
 {
-  "version": "11.2",
+  "version": "11.3",
   "date": "2026-11-30",
-  "notes": "RGB fix: after a few effect changes the page could stop responding to selections. Warnings from the lighting controller were rebuilding the settings panel up to 25 times a second while a pattern ran, which made the dropdowns unusable; they're now shown at most once every 15 seconds without touching the panel. Your clicks now always go ahead of pattern animation frames, a controller that stops answering can no longer freeze RGB control, and the dropdown is safer to use while the panel refreshes.",
-  "size": 4122624,
-  "sha256": "21d41eeeaace766b143fa61707ad2e42f3ab00c5aa0a3fcb55b02e4995f9356f",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.2.exe"
+  "notes": "RGB: graphics card lighting. GameBoost now controls NVIDIA GPU lighting through NVIDIA's own lighting interface built into the driver (the GeForce logo / light bar on Founders Edition cards and partner cards that use it): Static color, brightness and Off, with white handled by the card's white LED. If your card's lighting uses the card maker's own chip instead, the scan tells you.",
+  "size": 4126720,
+  "sha256": "da6b420d1a4f56c8191cdcab7e28624ecfd6d3344988c36c4149e7f54da33393",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.3.exe"
 }

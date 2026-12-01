@@ -146,7 +146,7 @@ namespace GameBoost
                 rgbDevs = devs.OrderBy(d => TypeOrder(d.Type)).ThenBy(d => d.Name).ToList(); rgbTempReady.Clear(); rgbTempLast = 0xFFFFFFFF;
                 rgbState = 3;
                 if (restoreSaved) foreach (var d in rgbDevs) { try { RgbRestoreDevice(d); } catch { } }
-                Ui(() => { RgbUpdateTop(); RgbBuildDevices(); FillScan(new List<RgbFind>()); rgbTimer.Start(); Notify("Scan finished: " + rgbDevs.Count + " RGB device" + (rgbDevs.Count == 1 ? "" : "s") + " found (" + string.Join(", ", rgbDevs.Select(x => x.Name)) + ")", Theme.Accent); });
+                Ui(() => { RgbUpdateTop(); RgbBuildDevices(); FillScan(new List<RgbFind>()); rgbTimer.Start(); Notify("Scan finished: " + rgbDevs.Count + " RGB device" + (rgbDevs.Count == 1 ? "" : "s") + " found (" + string.Join(", ", rgbDevs.Select(x => x.Name)) + ")", Theme.Accent); if (!rgbDevs.Any(x => x.Type == 2)) { var gl = RgbIo.LastLog.Split('\n').FirstOrDefault(l => l.Contains("Graphics card")); if (gl != null) Anim.Delay(3500, () => Notify(gl.Trim().TrimStart('•', ' '), Theme.Blue)); } });
             });
         }
         static int TypeOrder(int t) { var o = new[] { 0, 1, 2, 3, 15, 4, 11, 5, 6, 7, 8 }; int i = Array.IndexOf(o, t); return i < 0 ? 99 : i; }
