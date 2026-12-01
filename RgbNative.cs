@@ -32,7 +32,9 @@ namespace GameBoost
         public bool Connect(int port = 0)
         {
             var log = new StringBuilder();
-            try { drivers.AddRange(Fusion2Usb.FindAll(log)); } catch (Exception ex) { log.AppendLine("Gigabyte scan failed: " + ex.Message); }
+            try { drivers.AddRange(Fusion2Usb.FindAll(log)); } catch (Exception ex) { log.AppendLine("Gigabyte USB scan failed: " + ex.Message); }
+            // Older Gigabyte boards (B450 / X470 / Z370 era) have the lighting chip on the SMBus instead of USB
+            if (!drivers.Any(d => d is Fusion2Usb)) { try { var s = Fusion2Smbus.Find(log); if (s != null) drivers.Add(s); } catch (Exception ex) { log.AppendLine("Gigabyte SMBus scan failed: " + ex.Message); } }
             LastLog = log.ToString();
             return true;
         }
@@ -52,9 +54,15 @@ namespace GameBoost
         public void UpdateLeds(RgbDevice d, uint[] colors) { var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone(); r.UpdateLeds(d.Colors); }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d) as Fusion2Usb; return r != null ? r.Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is Fusion2Usb ? ((Fusion2Usb)r).Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
-        public string TakeProblem() { foreach (var d in drivers.OfType<Fusion2Usb>()) { var p = d.TakeProblem(); if (p != null) return p; } return null; }
+        int smbSeen;
+        public string TakeProblem()
+        {
+            foreach (var d in drivers.OfType<Fusion2Usb>()) { var p = d.TakeProblem(); if (p != null) return p; }
+            foreach (var d in drivers.OfType<Fusion2Smbus>()) if (d.Fails != smbSeen) { smbSeen = d.Fails; return "The motherboard's lighting chip didn't accept " + d.Fails + " SMBus write" + (d.Fails == 1 ? "" : "s") + "."; }
+            return null;
+        }
         public void Poll() { }
         public void Dispose() { foreach (var d in drivers) { try { d.Close(); } catch { } } drivers.Clear(); }
     }

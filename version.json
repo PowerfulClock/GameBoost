@@ -1,8 +1,8 @@
 {
-  "version": "10.3",
+  "version": "10.4",
   "date": "2026-11-30",
-  "notes": "RGB: if RGB Fusion's background helper starts again later (e.g. at sign-in), GameBoost closes it within 3 seconds and puts your lighting back.",
-  "size": 3998208,
-  "sha256": "5e52bcd3b75f23db2c13d1563db1ba807df62ac909a9cff00fb317b7b36e3469",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.3.exe"
+  "notes": "RGB: added a driver for the SMBus lighting chip (IT8295) that older Gigabyte boards use (B450 / X470 / Z370 era) - the one RGB Fusion uses on these boards. GameBoost can now find and control those boards' CPU area, onboard lights, 12V LED_C header and the D_LED fan/ARGB headers, with Static, Breathing, Flashing, Color Cycle and all the digital effects (Wave, Meteor, Color Rain...). Uses the PawnIO driver GameBoost already uses for CPU temperature.",
+  "size": 4103680,
+  "sha256": "ee822e459e364dd7782f4eac9f694e8ca24ec26431a35cb71936fdd48bf930e8",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.4.exe"
 }

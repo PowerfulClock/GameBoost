@@ -410,7 +410,7 @@ namespace GameBoost
         // ---------------- 3D model lighting ----------------
         string PartOf(RgbDevice d)
         {
-            switch (d.Type) { case 0: return d.Zones.Any(z => z.Resizable && z.Count > 0) ? "fans" : "mb"; case 1: return "ram"; case 2: return "gpu"; case 3: return "cooler"; case 4: return "strip"; case 5: return "keyboard"; case 6: return "mouse"; case 15: return "fans"; default: return null; }
+            switch (d.Type) { case 0: return d.Zones.Any(z => (z.Resizable || z.Name.Contains("D_LED")) && z.Count > 0) ? "fans" : "mb"; case 1: return "ram"; case 2: return "gpu"; case 3: return "cooler"; case 4: return "strip"; case 5: return "keyboard"; case 6: return "mouse"; case 15: return "fans"; default: return null; }
         }
         static readonly Dictionary<string, string> PartNames = new Dictionary<string, string> { { "ram", "Memory (RAM)" }, { "gpu", "Graphics card" }, { "mb", "Motherboard" }, { "cooler", "CPU cooler" }, { "fans", "Case fans" }, { "strip", "LED strip" }, { "keyboard", "Keyboard" }, { "mouse", "Mouse" } };
         string PartLabel(string part)
@@ -458,10 +458,17 @@ namespace GameBoost
                         if (hub != null) { d = hub; break; }
                         var mb = byType(0); if (mb == null) break;
                         var hz = mb.Zones.Select((z, i) => new { z, i }).Where(x => x.z.Resizable && x.z.Count > 0).ToList();
+                        if (hz.Count == 0 && part == "fans")
+                        {   // boards whose fan headers take one color per header (no per-LED control)
+                            var dz = mb.Zones.Select((z, i) => new { z, i }).Where(x => x.z.Name.Contains("D_LED") && x.z.Count > 0).ToList();
+                            if (dz.Count == 0) break;
+                            var pick = dz[dz.Count >= 2 && idx >= 3 ? 1 : 0]; int s2 = 0; for (int i = 0; i < pick.i; i++) s2 += (int)mb.Zones[i].Count;
+                            start = s2; count = (int)pick.z.Count; return mb;
+                        }
                         if (hz.Count == 0) break;
                         if (part == "strip")
                         {
-                            int s1 = 0; for (int i = 0; i < mb.Zones.Count; i++) { var z = mb.Zones[i]; if (!z.Resizable && z.Count > 0 && z.Name.StartsWith("LED_C")) { start = s1; count = (int)z.Count; return mb; } s1 += (int)z.Count; }
+                            int s1 = 0; for (int i = 0; i < mb.Zones.Count; i++) { var z = mb.Zones[i]; if (!z.Resizable && z.Count > 0 && z.Name.StartsWith("LED_C") && z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) < 0) { start = s1; count = (int)z.Count; return mb; } s1 += (int)z.Count; }
                         }
                         if (part == "strip") { if (hz.Count < 3) break; var zz = hz[2]; int s0 = 0; for (int i = 0; i < zz.i; i++) s0 += (int)mb.Zones[i].Count; start = s0; count = (int)zz.z.Count; return mb; }
                         // fans 0-2 front, 3-5 top/rear: header 1 drives the front, header 2 (if any) the rest

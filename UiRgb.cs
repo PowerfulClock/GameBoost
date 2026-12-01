@@ -95,7 +95,7 @@ namespace GameBoost
                 List<RgbDevice> devs = cli.Devices();
                 if (devs.Count == 0)
                 {
-                    RgbEngine.Error = "GameBoost's built-in RGB engine didn't find a controller it supports yet. Right now it supports Gigabyte / AORUS motherboards with RGB Fusion 2 (their onboard lights, 12V RGB headers and ARGB headers for fans, coolers and strips). More brands are being added: send the \"Found on this PC\" list so yours is next." + (RgbIo.LastLog.Length > 0 ? "\n\n" + RgbIo.LastLog.Trim() : "");
+                    RgbEngine.Error = "GameBoost's built-in RGB engine didn't find a controller it supports yet. Right now it supports Gigabyte / AORUS motherboards with RGB Fusion 2, both the USB chip (newer boards) and the SMBus chip (B450 / X470 / Z370 era): onboard lights, 12V RGB headers and the D_LED headers for fans and strips. More brands are being added: send the \"Found on this PC\" list so yours is next." + (RgbIo.LastLog.Length > 0 ? "\n\n" + RgbIo.LastLog.Trim() : "");
                     rgbState = 4; Ui(() => { RgbUpdateTop(); RgbRefreshEditor(); }); return;
                 }
                 rgbDevs = devs.OrderBy(d => TypeOrder(d.Type)).ThenBy(d => d.Name).ToList(); rgbTempReady.Clear(); rgbTempLast = 0xFFFFFFFF;
