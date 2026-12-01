@@ -197,7 +197,7 @@ namespace GameBoost
                 Ui(() =>
                 {
                     if (err != null) { rgbState = 4; RgbEngine.Error = "Couldn't download the RGB engine: " + err; RgbUpdateTop(); return; }
-                    Settings.Set("rgbOn", 1); RgbConnect(false, false);
+                    Settings.Set("rgbOn", 1); rgbState = 0; RgbConnect(false, false);
                 });
             }) { IsBackground = true }.Start();
         }
