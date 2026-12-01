@@ -1,8 +1,8 @@
 {
-  "version": "10.7",
+  "version": "10.8",
   "date": "2026-11-30",
-  "notes": "RGB: fixed the Gigabyte motherboard showing only generic 'Onboard' lights with no fan or CPU headers when the board model isn't in the layout list. It now uses the standard Gigabyte layout (the same 7 areas RGB Fusion shows): I/O Cover, LED_C1 / LED_C2 12V RGB headers (CPU cooler), LED_CPU, PCI-E Accent, and the D_LED1 / D_LED2 addressable headers for case fans, with per-LED control and LED counts.",
-  "size": 4111872,
-  "sha256": "91e2ad755365b232c7abf039c13e0a01665917c6f8a32657afd29d46c6886f81",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.7.exe"
+  "notes": "RGB: each fan header and cooler header is now its own device with real colors and effects. Case fans \u00b7 D_LED1, Case fans \u00b7 D_LED2, CPU cooler header \u00b7 LED_C1, CPU area \u00b7 LED_CPU, RGB header \u00b7 LED_C2 and the board's own lights each get Static, Breathing, Flashing, Double Flash, Color Cycle, Rainbow Wave, Random and Custom per-LED, with a color palette. Fixed fan headers being skipped by effects (they defaulted to 0 LEDs); LED counts are now optional and tucked under Advanced.",
+  "size": 4114944,
+  "sha256": "e7ccc699adee664177ad8952a4d150a81ec71435c3acd04e5c9bebd3d180a01d",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.8.exe"
 }

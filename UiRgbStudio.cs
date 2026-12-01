@@ -32,7 +32,7 @@ namespace GameBoost
     partial class MainForm
     {
         Panel rgbPage, rgbSide; PcModel rgbModel; FlowLayoutPanel rgbChips, rgbEd, rgbBar2; Label rgbStatus, rgbProgTxt; ProgressLine rgbBar;
-        string rgbSel = "all"; List<RgbFind> rgbFound = new List<RgbFind>(); const int SideW = 420;
+        string rgbSel = "all"; HashSet<string> rgbAdvanced = new HashSet<string>(); List<RgbFind> rgbFound = new List<RgbFind>(); const int SideW = 420;
 
         Panel BuildRgb()
         {
@@ -350,10 +350,15 @@ namespace GameBoost
 
             // ARGB headers
             var rz = d.Zones.Select((z, i) => new { z, i }).Where(x => x.z.Resizable).ToList();
+            bool adv = rgbAdvanced.Contains(d.Key);
             if (rz.Count > 0)
             {
-                EdCaps("ARGB HEADERS (fans and strips)", 20);
-                EdText("Enter how many LEDs are plugged into each header, e.g. 3 fans × 8 LEDs = 24. Headers set to 0 stay dark.", Theme.Dim, 8.5f, false, 0);
+                var af = EdFlow(20); var ab = new ModernButton(adv ? "Hide advanced" : "Advanced: LED count", 190, false, "") { Height = 30, Margin = new Padding(0) };
+                ab.Click += (o, e) => { if (!rgbAdvanced.Remove(d.Key)) rgbAdvanced.Add(d.Key); RgbRefreshEditor(); }; af.Controls.Add(ab);
+            }
+            if (rz.Count > 0 && adv)
+            {
+                EdText("Only needed for per-LED effects. Count the LEDs plugged into this header (about 8 per fan). Static, breathing and the other effects work without it.", Theme.Dim, 8.5f, false, 6);
                 foreach (var x in rz)
                 {
                     EdText(x.z.Name, Theme.Fg, 9.5f, true, 10);
@@ -454,7 +459,8 @@ namespace GameBoost
                 case "fans":
                 case "strip":
                     {
-                        var hub = rgbDevs.FirstOrDefault(x => x.Type == 15) ?? (part == "strip" ? byType(4) : null);
+                        var hubs = rgbDevs.Where(x => x.Type == 15).ToList();
+                        var hub = part == "fans" && hubs.Count > 0 ? hubs[hubs.Count > 1 && idx >= 3 ? 1 : 0] : (part == "strip" ? byType(4) : null);
                         if (hub != null) { d = hub; break; }
                         var mb = byType(0); if (mb == null) break;
                         var hz = mb.Zones.Select((z, i) => new { z, i }).Where(x => x.z.Resizable && x.z.Count > 0).ToList();

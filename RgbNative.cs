@@ -34,9 +34,9 @@ namespace GameBoost
             var log = new StringBuilder();
             Fusion2Smbus.NeedPawnIo = false;
             try { drivers.AddRange(Fusion2Usb.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Gigabyte USB scan failed: " + ex.Message); }
-            log.AppendLine(drivers.Count > 0 ? "• Gigabyte USB lighting chip found" : "• No Gigabyte USB lighting chip (normal for older boards)");
+            log.AppendLine(drivers.Count > 0 ? "• Gigabyte USB lighting chip found (" + drivers.Count + " lighting groups)" : "• No Gigabyte USB lighting chip (normal for older boards)");
             // Older Gigabyte boards (B450 / X470 / Z370 era) have the lighting chip on the SMBus instead of USB
-            if (!drivers.Any(d => d is Fusion2Usb)) { try { var s = Fusion2Smbus.Find(log); if (s != null) drivers.Add(s); } catch (Exception ex) { log.AppendLine("Gigabyte SMBus scan failed: " + ex.Message); } }
+            if (!drivers.Any(d => d is FusionGroup)) { try { var s = Fusion2Smbus.Find(log); if (s != null) drivers.Add(s); } catch (Exception ex) { log.AppendLine("Gigabyte SMBus scan failed: " + ex.Message); } }
             // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
             if (CpuTemp.Installed)
             {
@@ -62,12 +62,12 @@ namespace GameBoost
         public void UpdateLeds(RgbDevice d, uint[] colors) { var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone(); r.UpdateLeds(d.Colors); }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is Fusion2Usb ? ((Fusion2Usb)r).Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()
         {
-            foreach (var d in drivers.OfType<Fusion2Usb>()) { var p = d.TakeProblem(); if (p != null) return p; }
+            foreach (var d in drivers.OfType<FusionGroup>().Select(g => g.Controller).Distinct()) { var p = d.TakeProblem(); if (p != null) return p; }
             foreach (var d in drivers.OfType<Fusion2Smbus>()) if (d.Fails != smbSeen) { smbSeen = d.Fails; return "The motherboard's lighting chip didn't accept " + d.Fails + " SMBus write" + (d.Fails == 1 ? "" : "s") + "."; }
             return null;
         }
@@ -164,6 +164,17 @@ namespace GameBoost
         public void Dispose() { try { if (h != null) h.Dispose(); } catch { } }
     }
 
+    class FusionGroup : IRgbDriver
+    {
+        readonly Fusion2Usb ctl; public readonly List<Fusion2Usb.Z> Zones; public RgbDevice Device { get; private set; }
+        public FusionGroup(Fusion2Usb c, List<Fusion2Usb.Z> zs, string name, int type) { ctl = c; Zones = zs; Device = c.NewDevice(name, type, zs); c.SyncZones(this); }
+        public void UpdateMode(int idx, RgbMode m, bool save) { if (idx < 0 || idx >= Device.Modes.Count) return; Device.Modes[idx] = m.Clone(); Device.ActiveMode = idx; ctl.ApplyMode(this, m, save); }
+        public void UpdateLeds(uint[] colors) { Device.Colors = colors; ctl.ApplyLeds(this); }
+        public void ResizeZone(int zone, int size) { ctl.Resize(this, zone, size); }
+        public void Close() { ctl.Close(); }
+        public Fusion2Usb Controller { get { return ctl; } }
+    }
+
     // ---------------- Gigabyte RGB Fusion 2 (USB controller on Gigabyte/AORUS motherboards) ----------------
     // Drives the board's onboard lighting, the 12V RGB headers (LED_C / LED_CPU) and the addressable D_LED / ARGB headers
     // where case fans, coolers and strips plug in. Board zone layouts come from OpenRGB's community-collected list.
@@ -172,7 +183,7 @@ namespace GameBoost
         const byte RID = 0xCC;
         readonly Hid hid; readonly ushort pid; byte deviceNum, cmdFlags, stripDetect; uint calStrip0, calStrip1, calStrip2, calStrip3, calMain, effMask; int effectDisabled = -1;
         readonly int[] argbCount = new int[6]; public RgbDevice Device { get; private set; }
-        class Z { public string Name; public int Idx; public bool Argb; public int Count; }
+        public class Z { public string Name; public int Idx; public bool Argb; public int Count; }
         string layoutName = "", fw = "", product = "";
         int seenFails;
         public string TakeProblem()
@@ -190,7 +201,7 @@ namespace GameBoost
             foreach (var h in Hid.Enumerate((v, p) => v == 0x048D && Pids.Contains(p)))
             {
                 if (h.UsagePage != 0xFF89 || h.Usage != 0xCC) { h.Dispose(); continue; }
-                try { var d = new Fusion2Usb(h, h.Pid); if (d.Device != null) list.Add(d); else h.Dispose(); }
+                try { var d = new Fusion2Usb(h, h.Pid); if (d.Groups.Count > 0) list.AddRange(d.Groups); else h.Dispose(); }
                 catch (Exception ex) { log.AppendLine("Gigabyte controller init failed: " + ex.Message); h.Dispose(); }
             }
             return list;
@@ -255,30 +266,46 @@ namespace GameBoost
                 int idx = int.Parse(p[0]), max = int.Parse(p[2]); string name = p[3].StartsWith("Name for") ? "Onboard " + p[3].Substring(9) : p[3];
                 bool argb = max > 1;
                 int saved = Settings.GetInt("gbled_" + deviceNum + "_" + idx, -1);
-                zones.Add(new Z { Name = name, Idx = idx, Argb = argb, Count = argb ? (saved >= 0 ? Math.Min(saved, max) : 0) : 1 });
+                zones.Add(new Z { Name = name, Idx = idx, Argb = argb, Count = argb ? (saved > 0 ? Math.Min(saved, max) : 32) : 1 });
             }
             // Gen2 ARGB headers can count their own LEDs (fans and strips identify themselves)
-            if (deviceNum == 0 && (pid == 0x5702 || pid == 0x5711 || pid == 0x8950) && (cmdFlags & 1) != 0 && stripDetect == 1) AutoCountLeds();
+            if (deviceNum == 0 && (pid == 0x5702 || pid == 0x5711 || pid == 0x8950) && (cmdFlags & 1) != 0 && stripDetect == 1) AutoCountLeds(); else if (zones.Any(x => x.Argb)) SetLedCount();
 
-            var dev = new RgbDevice { Type = 0, Name = (board.Length > 0 ? board : "Gigabyte motherboard") + " RGB Fusion", Vendor = "Gigabyte", Desc = "RGB Fusion 2 USB controller", Location = "USB 048D:" + pid.ToString("X4") + " #" + deviceNum };
+            BuildGroups(board);
+        }
+
+        // One device per thing you'd want to color separately: each fan header, each 12V/CPU header, and the board's own lights
+        public readonly List<FusionGroup> Groups = new List<FusionGroup>();
+        void BuildGroups(string board)
+        {
+            var onboard = zones.Where(z => !z.Argb && !(z.Name.StartsWith("LED_C") || z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            foreach (var z in zones.Where(z => z.Argb)) Groups.Add(new FusionGroup(this, new List<Z> { z }, "Case fans · " + z.Name.Split(' ')[0], 15));
+            foreach (var z in zones.Where(z => !z.Argb && (z.Name.StartsWith("LED_C") || z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0)))
+                Groups.Add(new FusionGroup(this, new List<Z> { z }, (z.Name.StartsWith("LED_C1") ? "CPU cooler header · " : z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0 ? "CPU area · " : "RGB header · ") + z.Name.Split(' ')[0], z.Name.IndexOf("CPU", StringComparison.OrdinalIgnoreCase) >= 0 || z.Name.StartsWith("LED_C1") ? 3 : 4));
+            if (onboard.Count > 0) Groups.Add(new FusionGroup(this, onboard, (board.Length > 0 ? board : "Gigabyte motherboard") + " lights", 0));
+            Device = Groups.Count > 0 ? Groups[0].Device : null;
+        }
+        internal RgbDevice NewDevice(string name, int type, List<Z> zs)
+        {
+            var dev = new RgbDevice { Type = type, Name = name, Vendor = "Gigabyte", Desc = "RGB Fusion 2 USB", Location = "USB 048D:" + pid.ToString("X4") + " #" + deviceNum + " " + string.Join(",", zs.Select(z => z.Idx)) };
             Func<string, uint, uint, uint, uint, uint, uint, uint, RgbMode> M = (n, val, flags, smin, smax, bmax, cmin, cmax) => new RgbMode { Name = n, Value = (int)val, Flags = flags, SpeedMin = smin, SpeedMax = smax, Speed = smin == smax ? 0u : 4u, BrMin = 0, BrMax = bmax, Brightness = bmax, ColMin = cmin, ColMax = cmax, ColorMode = cmax > 0 ? 2u : 0u, Colors = cmax > 0 ? new List<uint> { 0xFF0000 } : new List<uint>() };
             const uint SPEED = 1, BRIGHT = 16, PERLED = 32, MODECOL = 64, RANDOM = 128, SAVE = 256;
-            dev.Modes.Add(new RgbMode { Name = "Direct", Value = 0xFFFF, Flags = PERLED, ColorMode = 1 });
             dev.Modes.Add(M("Static", 1, MODECOL | BRIGHT | SAVE, 0, 0, 255, 1, 1));
             if ((effMask & 0x001) != 0) dev.Modes.Add(M("Breathing", 2, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 100, 1, 1));
             if ((effMask & 0x008) != 0) dev.Modes.Add(M("Flashing", 3, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 255, 1, 1));
             if ((effMask & 0x040) != 0) dev.Modes.Add(M("Double Flash", 15, SPEED | MODECOL | BRIGHT | RANDOM | SAVE, 9, 0, 255, 1, 1));
             if ((effMask & 0x004) != 0) dev.Modes.Add(M("Color Cycle", 4, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
-            if ((effMask & 0x020) != 0) dev.Modes.Add(M("Wave", 6, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
+            if (zs.Any(z => z.Argb)) dev.Modes.Add(M("Rainbow Wave", 6, SPEED | BRIGHT | SAVE, 9, 0, 255, 0, 0));
             if ((effMask & 0x010) != 0) dev.Modes.Add(M("Random", 8, BRIGHT | SAVE, 0, 0, 255, 0, 0));
+            dev.Modes.Add(new RgbMode { Name = zs.Any(z => z.Argb) ? "Custom (each LED)" : "Custom", Value = 0xFFFF, Flags = PERLED, ColorMode = 1 });
             dev.Modes.Add(new RgbMode { Name = "Off", Value = 0, Flags = 0 });
             dev.ActiveMode = 0;
-            Device = dev; SyncZones();
+            return dev;
         }
-        void SyncZones()
+        internal void SyncZones(FusionGroup g)
         {
-            var d = Device; d.Zones = zones.Select(z => new RgbZone { Name = z.Name, Type = z.Argb ? 1 : 0, Min = z.Argb ? 0u : 1u, Max = z.Argb ? (pid == 0x5711 || pid == 0x8950 ? 256u : 1024u) : 1u, Count = (uint)z.Count }).ToList();
-            int n = zones.Sum(z => z.Count); var old = d.Colors; d.Colors = new uint[n];
+            var d = g.Device; d.Zones = g.Zones.Select(z => new RgbZone { Name = z.Name, Type = z.Argb ? 1 : 0, Min = z.Argb ? 1u : 1u, Max = z.Argb ? (pid == 0x5711 || pid == 0x8950 ? 256u : 1024u) : 1u, Count = (uint)z.Count }).ToList();
+            int n = g.Zones.Sum(z => z.Count); var old = d.Colors ?? new uint[0]; d.Colors = new uint[n];
             for (int i = 0; i < n; i++) d.Colors[i] = i < old.Length ? old[i] : 0x0000FF;
             d.LedCount = n;
         }
@@ -288,7 +315,7 @@ namespace GameBoost
             int slots = pid == 0x5711 ? 4 : 2; byte[] delta = { 4, 5, 0, 1 };
             for (int s = 0; s < slots; s++)
             {
-                var z = zones.FirstOrDefault(x => x.Argb && x.Idx == 5 + s); if (z == null || Settings.GetInt("gbled_" + deviceNum + "_" + z.Idx, -1) >= 0) continue;
+                var z = zones.FirstOrDefault(x => x.Argb && x.Idx == 5 + s); if (z == null || Settings.GetInt("gbled_" + deviceNum + "_" + z.Idx, -1) > 0) continue;
                 byte scan = (byte)(0x38 + delta[s]);
                 if (!Cc(scan, 0, 0)) continue; Thread.Sleep(700);
                 if (!Cc((byte)(scan + 2), 0, 0)) continue;
@@ -364,32 +391,27 @@ namespace GameBoost
             }
         }
 
-        public void UpdateMode(int idx, RgbMode m, bool save)
+        internal void ApplyMode(FusionGroup g, RgbMode m, bool save)
         {
-            var d = Device; if (idx < 0 || idx >= d.Modes.Count) return;
-            d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
-            if (m.Value == 0xFFFF) { UpdateLeds(d.Colors); }
+            var d = g.Device;
+            if (m.Value == 0xFFFF) ApplyLeds(g);
             else
             {
-                bool off = m.Value == 0; int start = 0;
-                uint col = m.Colors.Count > 0 ? m.Colors[0] : 0; bool random = m.ColorMode == 3;
-                foreach (var z in zones)
+                bool off = m.Value == 0; uint col = m.Colors.Count > 0 ? m.Colors[0] : 0; bool random = m.ColorMode == 3;
+                foreach (var z in g.Zones)
                 {
-                    int st = start; start += z.Count;
-                    if (z.Argb) { if (z.Count == 0) continue; BuiltinEffects(z.Idx, true); Effect(z.Idx, off ? 1 : m.Value, m.Speed, off ? 0 : m.Brightness, random, off ? 0 : col); Apply(); }
+                    if (z.Argb) { BuiltinEffects(z.Idx, true); Effect(z.Idx, off ? 1 : m.Value, m.Speed, off ? 0 : m.Brightness, random, off ? 0 : col); Apply(); }
                     else Effect(z.Idx, off ? 1 : m.Value, m.Speed, off ? 0 : m.Brightness, random, off ? 0 : col);
                 }
                 Apply();
             }
             if (save) Cc(0x5E, 0); // keep it in the controller's memory (survives restarts without GameBoost)
         }
-
-        public void UpdateLeds(uint[] colors)
+        internal void ApplyLeds(FusionGroup g)
         {
-            var d = Device; d.Colors = colors; var m = d.Mode;
-            bool direct = m == null || m.Value == 0xFFFF; int start = 0;
-            if (!direct) return;
-            foreach (var z in zones)
+            var d = g.Device; var m = d.Mode; if (m != null && m.Value != 0xFFFF) return;
+            var colors = d.Colors; int start = 0;
+            foreach (var z in g.Zones)
             {
                 int st = start; start += z.Count; if (z.Count == 0) continue;
                 if (z.Argb) { BuiltinEffects(z.Idx, false); if (st + z.Count <= colors.Length) StripColors(z.Idx, colors, st, z.Count); }
@@ -397,15 +419,17 @@ namespace GameBoost
             }
             Apply();
         }
-
-        public void ResizeZone(int zone, int size)
+        internal void Resize(FusionGroup g, int zone, int size)
         {
-            if (zone < 0 || zone >= zones.Count || !zones[zone].Argb) return;
-            zones[zone].Count = Math.Max(0, Math.Min(pid == 0x5711 || pid == 0x8950 ? 256 : 1024, size));
-            Settings.Set("gbled_" + deviceNum + "_" + zones[zone].Idx, zones[zone].Count);
-            SetLedCount(); SyncZones();
+            if (zone < 0 || zone >= g.Zones.Count || !g.Zones[zone].Argb) return;
+            var z = g.Zones[zone]; z.Count = Math.Max(1, Math.Min(pid == 0x5711 || pid == 0x8950 ? 256 : 1024, size));
+            Settings.Set("gbled_" + deviceNum + "_" + z.Idx, z.Count);
+            SetLedCount(); SyncZones(g);
         }
-
-        public void Close() { hid.Dispose(); }
+        // IRgbDriver (only used for the first group's device)
+        public void UpdateMode(int idx, RgbMode m, bool save) { }
+        public void UpdateLeds(uint[] colors) { }
+        public void ResizeZone(int zone, int size) { }
+        bool closed; public void Close() { if (!closed) { closed = true; hid.Dispose(); } }
     }
 }
