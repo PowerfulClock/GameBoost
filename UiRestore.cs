@@ -10,6 +10,8 @@ namespace GameBoost
 
         void RestoreSettings()
         {
+            // RGB: restart the engine quietly and put the saved lighting back (after startup settles)
+            Anim.Delay(6000, RgbAutoStart);
             // Overlay
             if (Settings.GetInt("overlay", 0) == 1 && overlay == null) { tOverlay.SetInstant(true); ToggleOverlay(); }
             // GPU overclock (skipped if the last restore never finished, e.g. it crashed the driver)

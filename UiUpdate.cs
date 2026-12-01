@@ -52,7 +52,7 @@ namespace GameBoost
         {
             if (navUpd == null)
             {
-                navUpd = new NavButton("Update", "") { Location = new Point(14, 96 + navs.Count * 48) };
+                navUpd = new NavButton("Update", "") { Location = new Point(14, NavTop(navs.Count)) };
                 int idx = navs.Count; navUpd.Click += (s, e) => ShowPage(idx);
                 navs.Add(navUpd); side.Controls.Add(navUpd);
                 // slide in

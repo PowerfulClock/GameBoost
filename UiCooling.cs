@@ -284,6 +284,7 @@ namespace GameBoost
             {
                 var d = Nv.Available ? Nv.Query("temperature.gpu,fan.speed") : null;
                 double gt = Nv.Num(d, "temperature.gpu"), fs = Nv.Num(d, "fan.speed"); string msg = null; Color mc = Theme.Dim;
+                if (!double.IsNaN(gt)) { lastGpuT = gt; lastGpuTAt = DateTime.Now; }
                 var fst = fanMode != 0 ? NvFan.Status() : null; int rpm = fst != null ? fst.Rpm : -1;
                 if (fst != null && fst.MinLevel >= 20 && fst.MinLevel > gpuFanMin && fst.MinLevel <= 60)
                 { gpuFanMin = fst.MinLevel; if (!cardMinLogged) { cardMinLogged = true; Log("The card reports its minimum fan speed is " + fst.MinLevel + "%. GameBoost won't go below that."); } }
