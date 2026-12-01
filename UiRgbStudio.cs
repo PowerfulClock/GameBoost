@@ -52,7 +52,7 @@ namespace GameBoost
             rgbPage.Controls.AddRange(new Control[] { rgbChips, rgbModel, rgbBar2, rgbSide });
             rgbPage.Resize += (o, e) => RgbLayout();
             rgbTimer = new System.Windows.Forms.Timer { Interval = 3000 };
-            rgbTimer.Tick += (s, e) => { if (rgbState == 3) RgbRun(RgbPoll); };
+            rgbTimer.Tick += (s, e) => { if (rgbState == 3 && (rgbTempOn || Settings.GetInt("rgbCloseFusion", 0) == 1)) RgbRun(RgbPoll); };
             RgbBuildChips(); RgbUpdateTop(); RgbRefreshEditor();
             return rgbPage;
         }

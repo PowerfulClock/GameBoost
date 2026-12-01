@@ -1,8 +1,8 @@
 {
-  "version": "10.9",
+  "version": "11.0",
   "date": "2026-11-30",
-  "notes": "RGB fix: changing the fan headers turned the fans and CPU lights off. GameBoost was sending an extra 'apply' command with no zones selected, which the Gigabyte controller treats as 'turn everything off'. That command is no longer sent.",
-  "size": 4114944,
-  "sha256": "11a31da03ccc4cba0b9a50f77c57f5740eecf83ece70304b42765c5561fd6b2d",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.9.exe"
+  "notes": "RGB performance: the 3D PC model and its light simulation now fully stop (timer off, clock paused, drawing memory freed) whenever you leave the RGB page, minimize GameBoost, hide it to the tray or close it, and only run while the page is on screen. The background RGB check also stops completely unless temperature colors are on.",
+  "size": 4115968,
+  "sha256": "6fb3097c616b405e207fdb9881ce6e0227d85f70e77e511d472fb46568ee266e",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.0.exe"
 }

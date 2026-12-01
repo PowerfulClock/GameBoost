@@ -26,9 +26,27 @@ namespace GameBoost
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Bg; Cursor = Cursors.Hand;
-            timer = new Timer { Interval = 33 }; // ~30 fps, only while visible
-            timer.Tick += (s, e) => { var f = FindForm(); if (Visible && f != null && f.WindowState != FormWindowState.Minimized && (Animating || dragging)) Invalidate(); };
-            timer.Start();
+            timer = new Timer { Interval = 33 }; // ~30 fps, and only while the model is actually on screen
+            timer.Tick += (s, e) => { if (!OnScreen()) { Sync(); return; } if (Animating || dragging) Invalidate(); };
+        }
+        Form hooked;
+        bool OnScreen() { var f = FindForm(); return Visible && IsHandleCreated && f != null && f.Visible && f.WindowState != FormWindowState.Minimized; }
+        // Start/stop the animation timer whenever the page, window or tray state changes; nothing runs while hidden
+        void Sync()
+        {
+            var f = FindForm();
+            if (f != hooked) { if (hooked != null) { hooked.Resize -= FormChanged; hooked.VisibleChanged -= FormChanged; hooked.FormClosing -= FormClosingStop; } hooked = f; if (f != null) { f.Resize += FormChanged; f.VisibleChanged += FormChanged; f.FormClosing += FormClosingStop; } }
+            bool on = OnScreen();
+            if (on && !timer.Enabled) { clock.Start(); timer.Start(); Invalidate(); }
+            else if (!on && timer.Enabled) { timer.Stop(); clock.Stop(); foreach (var h in hits) h.Value.Dispose(); hits.Clear(); items = null; glows = null; lit = null; }
+        }
+        void FormChanged(object s, EventArgs e) { Sync(); }
+        void FormClosingStop(object s, FormClosingEventArgs e) { timer.Stop(); clock.Stop(); Anim.Delay(50, Sync); }
+        protected override void OnVisibleChanged(EventArgs e) { base.OnVisibleChanged(e); Sync(); }
+        protected override void OnParentChanged(EventArgs e) { base.OnParentChanged(e); Sync(); }
+        protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Sync(); }
+        void Unused()
+        {
         }
         protected override void Dispose(bool d) { if (d) { timer.Dispose(); foreach (var h in hits) h.Value.Dispose(); } base.Dispose(d); }
 
@@ -141,7 +159,9 @@ namespace GameBoost
         // ---------- scene ----------
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics; g.Clear(BackColor); g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            var g = e.Graphics; g.Clear(BackColor);
+            if (!OnScreen()) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
             foreach (var h in hits) h.Value.Dispose(); hits.Clear();
             items = new List<Item>(); glows = new List<Tuple<PointF, float, Color>>(); lit = new List<Color>();
             cy_ = (float)Math.Cos(Yaw); sy_ = (float)Math.Sin(Yaw); cp_ = (float)Math.Cos(Pitch); sp_ = (float)Math.Sin(Pitch);
