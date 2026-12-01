@@ -509,6 +509,7 @@ namespace GameBoost
             if (deferredDone) return; deferredDone = true;
             StartUpdateWatch(); RefreshData(); StartDetect(); StartTemps();
         }
+        public void ShowError(Exception ex) { try { Notify("Something went wrong (" + ex.GetType().Name.Replace("Exception", "") + ": " + ex.Message + "). GameBoost kept running; details saved to errors.txt.", Theme.Warn); } catch { } }
         void Notify(string s, Color? c = null) { if (!quiet && WindowState != FormWindowState.Minimized) toast.Show(host, s, c); Log(s); }
         void Log(string s) { if (logBox == null) return; if (InvokeRequired) { try { BeginInvoke((Action)(() => Log(s))); } catch { } return; } logBox.AppendText(DateTime.Now.ToString("HH:mm:ss") + "   " + s + "\r\n"); }
         public static int NavTop(int i) { return 92 + i * 46; }
@@ -835,6 +836,9 @@ namespace GameBoost
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+            Application.ThreadException += (s, e) => ErrorLog.Report(e.Exception);
+            AppDomain.CurrentDomain.UnhandledException += (s, e) => ErrorLog.Report(e.ExceptionObject as Exception);
             // Require administrator: relaunch elevated if needed
             if (!new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
             {

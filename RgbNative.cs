@@ -39,7 +39,15 @@ namespace GameBoost
             if (!drivers.Any(d => d is FusionGroup)) { try { var s = Fusion2Smbus.Find(log); if (s != null) drivers.Add(s); } catch (Exception ex) { log.AppendLine("Gigabyte SMBus scan failed: " + ex.Message); } }
             // Graphics card lighting through NVIDIA's own lighting interface (no extra driver needed)
             try { drivers.AddRange(NvIllum.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Graphics card scan failed: " + ex.Message); }
-            if (!drivers.Any(d => d.Device.Type == 2)) { try { drivers.AddRange(GpuRgb.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Graphics card I2C scan failed: " + ex.Message); } }
+            if (Settings.GetInt("gpuI2cBusy", 0) == 1) { Settings.Set("gpuI2cBad", 1); Settings.Set("gpuI2cBusy", 0); } // last GPU scan never finished: don't try it again
+            if (!drivers.Any(d => d.Device.Type == 2) && Settings.GetInt("gpuI2cBad", 0) == 0)
+            {
+                List<IRgbDriver> found = null; var gl = new StringBuilder();
+                var th = new Thread(() => { try { found = GpuRgb.FindAll(gl); } catch (Exception ex) { gl.AppendLine("• Graphics card I2C scan failed: " + ex.Message); } }) { IsBackground = true, Name = "GPU RGB scan" };
+                Settings.Set("gpuI2cBusy", 1); th.Start();
+                if (!th.Join(3000)) { log.AppendLine("• Graphics card: its lighting chip didn't respond in time, so GameBoost skipped it"); Settings.Set("gpuI2cBad", 1); }
+                else { Settings.Set("gpuI2cBusy", 0); lock (gl) log.Append(gl); if (found != null) drivers.AddRange(found); }
+            }
             // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
             if (CpuTemp.Installed)
             {

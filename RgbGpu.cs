@@ -18,7 +18,7 @@ namespace GameBoost
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int D_Pci(IntPtr gpu, out uint dev, out uint sub, out uint rev, out uint ext);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] delegate int D_I2c(IntPtr gpu, IntPtr info, out uint unknown);
         static D_I2c wr, rd; static readonly object lk = new object();
-        public IntPtr Gpu; public ushort Ven, Dev, SubVen, SubDev;
+        public static volatile bool Failed; public IntPtr Gpu; public ushort Ven, Dev, SubVen, SubDev;
 
         public static List<NvGpuI2c> All()
         {
@@ -42,6 +42,7 @@ namespace GameBoost
             return list;
         }
         // NV_I2C_INFO_V3: 64 bytes; data pointer at 32, size at 40, device address at 9, port at 52/56
+        [System.Runtime.ExceptionServices.HandleProcessCorruptedStateExceptions, System.Security.SecurityCritical]
         bool X(bool write, byte addr, byte[] data, int len, out int got)
         {
             got = 0;
@@ -57,7 +58,8 @@ namespace GameBoost
                     Marshal.WriteIntPtr(info, 32, buf); Marshal.WriteInt32(info, 40, len);
                     Marshal.WriteInt32(info, 44, 0xFFFF); Marshal.WriteInt32(info, 48, 0);
                     Marshal.WriteByte(info, 52, 1); Marshal.WriteInt32(info, 56, 1);
-                    uint u; int r = write ? wr(Gpu, info, out u) : rd(Gpu, info, out u);
+                    uint u; int r;
+                    try { r = write ? wr(Gpu, info, out u) : rd(Gpu, info, out u); } catch { Failed = true; return false; }
                     if (r != 0) return false;
                     if (!write) { got = Math.Min(len, Marshal.ReadInt32(info, 40)); Marshal.Copy(buf, data, 0, Math.Max(0, got)); }
                     return true;
@@ -121,7 +123,7 @@ namespace GameBoost
             for (int z = 0; z < 5; z++) d.Zones.Add(new RgbZone { Name = "GPU zone " + (z + 1), Min = 1, Max = 1, Count = 1 });
             d.LedCount = 5; d.Colors = Enumerable.Repeat(0x0000FFu, 5).ToArray(); d.ActiveMode = 0; Device = d;
         }
-        void W(params byte[] p) { Writes++; if (!bus.Write(addr, p)) Fails++; Thread.Sleep(2); }
+        void W(params byte[] p) { Writes++; bool ok = false; try { ok = bus.Write(addr, p); } catch { } if (!ok) Fails++; Thread.Sleep(2); }
         void Write()
         {
             var d = Device; var m = d.Mode ?? d.Modes[0];
@@ -169,7 +171,7 @@ namespace GameBoost
             d.Modes.Add(new RgbMode { Name = "Off", Value = 0, Flags = 0 });
             d.Zones.Add(new RgbZone { Name = "GPU", Min = 1, Max = 1, Count = 1 }); d.LedCount = 1; d.Colors = new[] { 0x0000FFu }; Device = d;
         }
-        void Bytes(params byte[] seq) { foreach (var x in seq) { Writes++; if (!bus.Write(addr, x)) Fails++; } if (addr == 0x62) foreach (var x in new byte[4]) bus.Write(addr, x); Thread.Sleep(2); }
+        void Bytes(params byte[] seq) { foreach (var x in seq) { Writes++; bool ok = false; try { ok = bus.Write(addr, x); } catch { } if (!ok) Fails++; } if (addr == 0x62) foreach (var x in new byte[4]) bus.Write(addr, x); Thread.Sleep(2); }
         void Write()
         {
             var d = Device; var m = d.Mode ?? d.Modes[0]; bool off = m.Value == 0; uint c = off ? 0 : d.Colors.Length > 0 ? d.Colors[0] : 0;

@@ -1,8 +1,8 @@
 {
-  "version": "11.6",
+  "version": "11.7",
   "date": "2026-11-30",
-  "notes": "Graphics card RGB: GameBoost now talks to the card's own lighting chip (Gigabyte RGB Fusion 2 and older Fusion cards), and the scan tells you exactly which card and brand you have if its lighting isn't supported yet.",
-  "size": 4137984,
-  "sha256": "a26ec8401fdbe3f6584f8954bc9126e62e6d47c79136c9aed1bf34c7d5c5adc6",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.6.exe"
+  "notes": "Fix: no more pop-up storms. Errors are saved to errors.txt and shown as one small notice; the graphics card RGB scan runs on its own with a time limit and is skipped if it ever misbehaves.",
+  "size": 4141056,
+  "sha256": "f5997d98e094f68476db4d82a0291b7da8aa404c186e24ac29a45386a0d32d45",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.7.exe"
 }
