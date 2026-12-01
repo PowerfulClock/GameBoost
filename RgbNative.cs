@@ -368,7 +368,7 @@ namespace GameBoost
             b[30] = a0; b[31] = a1; b[32] = a2;
             hid.SetFeature(b);
         }
-        void Apply() { var b = new byte[64]; b[0] = RID; b[1] = 0x28; BitConverter.GetBytes(zoneMask).CopyTo(b, 2); zoneMask = 0; hid.SetFeature(b); }
+        void Apply() { if (zoneMask == 0) return; /* an apply with no zones selected blanks the lights */ var b = new byte[64]; b[0] = RID; b[1] = 0x28; BitConverter.GetBytes(zoneMask).CopyTo(b, 2); zoneMask = 0; hid.SetFeature(b); }
         void ApplyFast() { Cc(0x28, 0xFF, (byte)(pid == 0x5711 ? 0x07 : 0x00)); }
 
         void StripColors(int hdr, uint[] colors, int start, int count)
