@@ -1,8 +1,8 @@
 {
-  "version": "11.8",
-  "date": "2026-11-30",
-  "notes": "Startup: settings and RGB reliably re-applied at sign-in (RGB retries while devices wake up, then re-applies once more so vendor services can't overwrite it; fan curves retry if the fan chip isn't ready; startup task no longer stops after 3 days). Rescan now retries the graphics card.",
-  "size": 4144128,
-  "sha256": "fbe50adf0501a14e00b92dee3c3442d552188744619acc82805b0148abbcf463",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.8.exe"
+  "version": "11.9",
+  "date": "2026-12-01",
+  "notes": "Graphics card RGB for ZOTAC GAMING RTX 30/40 cards (Spectra lighting): static, breathing, fade, flashing, random, slide, rainbow, marquee, drip, duet, off.",
+  "size": 4148224,
+  "sha256": "a232b5ba115911cce751ce1eef2f9714a460aeea9b9100c1e3af300307d3ce06",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-11.9.exe"
 }

@@ -207,10 +207,94 @@ namespace GameBoost
                 {
                     if (g.Read(a, 1) != null || g.Write(a, 0x00)) { list.Add(new GbFusionGpu(g, a, id[0] + " RGB")); log.AppendLine("• Its RGB Fusion lighting chip answered at 0x" + a.ToString("X2")); }
                 }
+                else if (kind == "ZotacV2GPU" || (id == null && g.SubVen == 0x19DA && g.Dev >= 0x2200))
+                {
+                    byte za = a != 0 ? a : (byte)0x49; string ver = ZotacV2Gpu.ReadVersion(g, za); var cfg = ZotacV2Gpu.Config(ver);
+                    if (ver == null) log.AppendLine("• Its ZOTAC lighting chip didn't answer at 0x" + za.ToString("X2"));
+                    else if (cfg == null) log.AppendLine("• Its ZOTAC lighting chip (version " + ver + ") isn't in the list of known layouts yet");
+                    else { list.Add(new ZotacV2Gpu(g, za, (id != null ? id[0] : gpuName) + " RGB", ver, cfg)); log.AppendLine("• Its ZOTAC Spectra lighting chip answered (" + ver + ")"); }
+                }
                 else if (kind.Length > 0) log.AppendLine("• This card's lighting chip (" + kind.Replace("GPU", "") + ") isn't supported by GameBoost's engine yet");
                 else log.AppendLine("• This card isn't in the list of graphics cards with controllable RGB");
             }
             return list;
         }
+    }
+}
+
+namespace GameBoost
+{
+    // ZOTAC GAMING RTX 30 / 40 series (Spectra lighting, the same chip FireStorm talks to)
+    class ZotacV2Gpu : IRgbDriver
+    {
+        static readonly Dictionary<string, int[]> Cfg = new Dictionary<string, int[]> {
+            { "N653E-1013", new[] { 2, 0 } }, { "N653A-1013", new[] { 1, 0 } }, { "N612E-1011", new[] { 2, 0 } }, { "N612A-1012", new[] { 2, 0 } },
+            { "N617E-1011", new[] { 3, 0 } }, { "N618E-1013", new[] { 4, 1 } }, { "N618A-1015", new[] { 4, 1 } }, { "N696E-1040", new[] { 1, 0 } },
+            { "N675E-1019", new[] { 1, 1 } }, { "N675E-1062", new[] { 1, 1 } }, { "N675A-1019", new[] { 5, 1 } }, { "N675A-1062", new[] { 5, 1 } } };
+        readonly NvGpuI2c bus; readonly byte addr; readonly int syncZone; public string Version; public RgbDevice Device { get; private set; } public int Writes, Fails;
+
+        public static string ReadVersion(NvGpuI2c b, byte a)
+        {
+            if (!b.Write(a, 0xA0, 0xF1, 0, 0, 0, 0, 0, 0)) return null; Thread.Sleep(5);
+            var r = b.Read(a, 32); if (r == null) return null;
+            int n = Array.IndexOf(r, (byte)0); if (n < 0) n = r.Length;
+            return Encoding.ASCII.GetString(r, 0, Math.Min(n, 16)).Trim();
+        }
+        public static int[] Config(string ver) { int[] c; return ver != null && Cfg.TryGetValue(ver, out c) ? c : null; }
+
+        public ZotacV2Gpu(NvGpuI2c b, byte a, string name, string ver, int[] cfg)
+        {
+            bus = b; addr = a; Version = ver; syncZone = cfg[0] - 1 + cfg[1] + 1;
+            var d = new RgbDevice { Type = 2, Name = name, Vendor = "ZOTAC", Desc = "ZOTAC Spectra " + ver + " (" + cfg[0] + " zone" + (cfg[0] == 1 ? "" : "s") + ")", Location = "GPU I2C 0x" + a.ToString("X2") };
+            const uint SPEED = 1, DIR = 2, BRIGHT = 16, MODECOL = 64, SAVE = 256;
+            Func<string, int, uint, int, RgbMode> M = (n, v, f, cols) =>
+            {
+                var m = new RgbMode { Name = n, Value = v, Flags = f | SAVE, SpeedMin = 0, SpeedMax = 100, Speed = 40, BrMin = 0, BrMax = 100, Brightness = 100 };
+                if (cols > 0) { m.Flags |= MODECOL; m.ColorMode = 2; m.ColMin = (uint)cols; m.ColMax = (uint)cols; m.Colors = cols == 1 ? new List<uint> { 0xFF0000 } : new List<uint> { 0xA7CF32, 0xC23493 }; }
+                return m;
+            };
+            d.Modes.Add(M("Static", 0x00, BRIGHT, 1));
+            d.Modes.Add(M("Breathing", 0x01, SPEED | BRIGHT, 1));
+            d.Modes.Add(M("Color Fade", 0x02, SPEED, 0));
+            d.Modes.Add(M("Flashing", 0x03, SPEED | BRIGHT, 1));
+            if (cfg[0] > 1) d.Modes.Add(M("Multi Flash", 0x04, SPEED, 0));
+            d.Modes.Add(M("Random", 0x06, SPEED | BRIGHT, 1));
+            d.Modes.Add(M("Slide", 0x07, SPEED | BRIGHT | DIR, 1));
+            d.Modes.Add(M("Rainbow Wave", 0x08, SPEED | DIR, 0));
+            d.Modes.Add(M("Rainbow Wave (circuit)", 0x08, SPEED | DIR, 0));
+            d.Modes.Add(M("Marquee", 0x09, SPEED | BRIGHT | DIR, 1));
+            d.Modes.Add(M("Drip", 0x0A, SPEED | BRIGHT | DIR, 1));
+            d.Modes.Add(M("Duet (two colors)", 0x17, SPEED | BRIGHT | DIR, 2));
+            d.Modes.Add(new RgbMode { Name = "Off", Value = -1, Flags = 0 });
+            d.Zones.Add(new RgbZone { Name = "Graphics card", Min = 1, Max = 1, Count = 1 });
+            d.LedCount = 1; d.Colors = new[] { 0x0000FFu }; d.ActiveMode = 0; Device = d;
+        }
+        void Send(bool on, int zone, int idle, int sync, int mode, uint c1, uint c2, int speed, int bright, int dir, int circuit, int preset)
+        {
+            Func<uint, int, byte> ch = (c, s) => (byte)((c >> s) & 0xFF);
+            var p = new byte[] { 0xA0, (byte)(on ? 1 : 0), 0, 0, 0, (byte)idle, (byte)zone, (byte)mode, ch(c1, 0), ch(c1, 8), ch(c1, 16), (byte)speed, (byte)bright, (byte)dir, 0, (byte)sync, (byte)circuit, ch(c2, 0), ch(c2, 8), ch(c2, 16), (byte)preset };
+            Writes++; bool ok = false; try { ok = bus.Write(addr, p); } catch { } if (!ok) Fails++; Thread.Sleep(5);
+        }
+        void Write()
+        {
+            var d = Device; var m = d.Mode ?? d.Modes[0];
+            if (m.Value < 0) { Send(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); return; }
+            uint c1 = m.Colors.Count > 0 ? m.Colors[0] : d.Colors.Length > 0 ? d.Colors[0] : 0xFF, c2 = m.Colors.Count > 1 ? m.Colors[1] : 0;
+            bool circ = m.Value == 0x08 || m.Value == 0x09 || m.Value == 0x0A || m.Value == 0x17;
+            int circuit = circ ? (m.Name.Contains("circuit") ? 0 : 1) : 0, preset = m.Value == 0x17 ? 4 : 0;
+            int bright = m.HasBrightness ? (int)m.Brightness : 100, dir = (int)m.Direction == 1 ? 1 : 0;
+            Send(true, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            for (int idle = 0; idle <= 1; idle++) Send(true, syncZone, idle, 1, m.Value, c1, c2, (int)m.Speed, bright, dir, circuit, preset);
+        }
+        public void UpdateMode(int idx, RgbMode m, bool save) { var d = Device; if (idx < 0 || idx >= d.Modes.Count) return; d.Modes[idx] = m.Clone(); d.ActiveMode = idx; Write(); }
+        public void UpdateLeds(uint[] colors)
+        {
+            Device.Colors = colors; var m = Device.Mode;
+            if (m != null && m.Colors.Count > 0 && colors.Length > 0) m.Colors[0] = colors[0];
+            Write();
+        }
+        public void ResizeZone(int zone, int size) { }
+        public string Diagnostics { get { return "ZOTAC Spectra " + Version + " at I2C 0x" + addr.ToString("X2") + " · writes " + Writes + ", failed " + Fails; } }
+        public void Close() { }
     }
 }
