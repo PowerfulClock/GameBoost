@@ -37,6 +37,12 @@ namespace GameBoost
             log.AppendLine(drivers.Count > 0 ? "• Gigabyte USB lighting chip found" : "• No Gigabyte USB lighting chip (normal for older boards)");
             // Older Gigabyte boards (B450 / X470 / Z370 era) have the lighting chip on the SMBus instead of USB
             if (!drivers.Any(d => d is Fusion2Usb)) { try { var s = Fusion2Smbus.Find(log); if (s != null) drivers.Add(s); } catch (Exception ex) { log.AppendLine("Gigabyte SMBus scan failed: " + ex.Message); } }
+            // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
+            if (CpuTemp.Installed)
+            {
+                try { if (Fusion2Smbus.Shared == null) Fusion2Smbus.Shared = Smbus.Open(); if (Fusion2Smbus.Shared != null) drivers.AddRange(EneDram.FindAll(Fusion2Smbus.Shared, log)); }
+                catch (Exception ex) { log.AppendLine("• Memory scan failed: " + ex.Message); }
+            }
             LastLog = log.ToString();
             return true;
         }
@@ -56,7 +62,7 @@ namespace GameBoost
         public void UpdateLeds(RgbDevice d, uint[] colors) { var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone(); r.UpdateLeds(d.Colors); }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is Fusion2Usb ? ((Fusion2Usb)r).Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is Fusion2Usb ? ((Fusion2Usb)r).Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()
