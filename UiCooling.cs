@@ -277,7 +277,7 @@ namespace GameBoost
             if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true; fanStarted = DateTime.Now;
             new Thread(() => { try { FanWork(); } catch (Exception ex) { fanBusy = false; Log("Fan check error (recovered): " + ex.Message); } }) { IsBackground = true }.Start();
         }
-        DateTime fanStarted; int driverResets;
+        DateTime fanStarted, lastGuardLog; int driverResets;
 
         void FanWork()
         {
@@ -328,6 +328,14 @@ namespace GameBoost
                                             : "Fan stop: GPU is cool (" + gt.ToString("0") + " °C), fans are stopped. GameBoost's curve takes over at " + RESUME_AT + " °C.";
                     }
                     else { readFails = 0; if (idleStop) { idleStop = false; fanSetAt = DateTime.Now; Log("GPU at " + gt.ToString("0") + " °C: GameBoost fan curve active again."); } want = Math.Max(gpuFanMin, fanMode == 4 ? fanFixed : CurveLevel(fanMode == 5 ? gpuCustom : ThermalLimits.Curve(fanMode, true), gt)); }
+                    // Some cards (ZOTAC RTX 30 Trinity / AMP among them) blast their fans to 100% in firmware once the core reaches a set
+                    // temperature, whatever software asks. Once that point is known, ramp up just before it so the card never gets there.
+                    int fwT = Settings.GetInt("gpuFwTakeover", 0);
+                    if (fwT >= 55 && want >= 0 && !idleStop && fanMode != 4 && gt >= fwT - 6)
+                    {
+                        int guard = (int)Math.Min(92, 55 + (gt - (fwT - 6)) * 7);
+                        if (guard > want) { if (want < guard - 10 && lastGuardLog.AddMinutes(10) < DateTime.Now) { lastGuardLog = DateTime.Now; Log("GPU at " + gt.ToString("0") + " °C: fans raised to " + guard + "% to stay under " + fwT + " °C, where the card's firmware forces 100%."); } want = guard; }
+                    }
                     // Smooth: rise right away, but come down at most 4% per check so fans don't pulse up and down
                     if (want >= 0 && fanApplied >= 0 && want < fanApplied && want != -1) want = Math.Max(want, fanApplied - 4);
                     if (want >= 0 && lastWant >= 0 && want - lastWant >= 25) Log("GPU fan " + lastWant + "% → " + want + "% at " + gt + " °C (" + new[] { "Auto", "Quiet", "Balanced", "Performance", "Fixed", "Custom" }[fanMode] + " curve)");
@@ -339,6 +347,7 @@ namespace GameBoost
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
                     if (overrideStreak == 3)
                     {
+                        if (!idleStop && gt >= 55 && gt <= 90) { int prevT = Settings.GetInt("gpuFwTakeover", 0); int nt = prevT == 0 ? (int)gt : Math.Min(prevT, (int)gt); if (nt != prevT) { Settings.Set("gpuFwTakeover", nt); Log("Learned: this card's firmware forces its fans to 100% at about " + nt + " °C. GameBoost will now ramp the fans a little before that point so it doesn't happen."); } }
                         string[] rivals = { "MSIAfterburner", "NVIDIA App", "nvcontainer_tuning", "GPUTweakIII", "ArmouryCrate", "FanControl", "EVGAPrecisionX1", "SignalRgb", "iCUE", "CAM", "ThrottleStop", "FireStorm", "Firestorm" };
                         var running = System.Diagnostics.Process.GetProcesses().Select(p => { try { return p.ProcessName; } catch { return ""; } }).Where(n => rivals.Any(r => n.IndexOf(r, StringComparison.OrdinalIgnoreCase) >= 0)).Distinct().ToList();
                         string why = !double.IsNaN(vram) && vram >= 90 ? ". The card's firmware is protecting its VRAM (memory) at " + vram.ToString("0") + " °C, which is normal for GDDR6X under load" : !double.IsNaN(hot) && hot >= 95 ? ". The card's firmware is protecting its hot spot at " + hot.ToString("0") + " °C" : "";

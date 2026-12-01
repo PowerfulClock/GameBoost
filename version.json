@@ -1,8 +1,8 @@
 {
-  "version": "12.0",
+  "version": "12.1",
   "date": "2026-12-01",
-  "notes": "GPU fan: detects ZOTAC FireStorm overriding the fans, and logs every GPU sensor at the moment the card takes over so the cause can be pinned down.",
-  "size": 4148736,
-  "sha256": "045d6704bef46cc39e2ac0bb4c54a9a9a1a9d128814971dffd12774083d5e03c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.0.exe"
+  "notes": "GPU fan: learns the temperature where the card's firmware forces 100% (about 72 \u00b0C on ZOTAC RTX 30 cards) and ramps up just before it, so the fans no longer blast to full.",
+  "size": 4149760,
+  "sha256": "2c3000ce654ab708d328f234b1991183e548cfbad0c9a158a60f77ca453da162",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.1.exe"
 }
