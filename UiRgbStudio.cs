@@ -382,6 +382,16 @@ namespace GameBoost
             off.Click += (o, e) => RgbRun(() => { RgbOff(d); Ui(() => { RgbSaveDevice(d); RgbRebuildCard(d); }); });
             act.Controls.Add(off);
             if (m.CanSave) EdText("Save to device stores it in the device's own memory, so it shows even when GameBoost isn't running.", Theme.Dim, 8.5f, false, 8);
+            string diag = rgbCli != null ? rgbCli.Diag(d) : "";
+            if (diag.Length > 0)
+            {
+                EdCaps("DETAILS", 20);
+                EdText("Zones: " + string.Join(", ", d.Zones.Select(z => z.Name + (z.Resizable ? " (" + z.Count + " LEDs)" : ""))), Theme.Dim, 8.5f);
+                EdText(diag, diag.Contains("failed 0") ? Theme.Dim : Theme.Warn, 8.5f, false, 4);
+                var cp = EdFlow(8); var cb = new ModernButton("Copy details", 140, false, "") { Height = 32, Margin = new Padding(0) };
+                cb.Click += (o, e) => { try { Clipboard.SetText(d.Name + "\r\n" + string.Join(", ", d.Zones.Select(z => z.Name + ":" + z.Count)) + "\r\n" + rgbCli.Diag(d)); Notify("Copied", Theme.Accent); } catch { } };
+                cp.Controls.Add(cb);
+            }
         }
 
         void DevPush(RgbDevice d, RgbMode m, bool rebuild)

@@ -1,8 +1,8 @@
 {
-  "version": "9.9",
+  "version": "10.0",
   "date": "2026-11-30",
-  "notes": "RGB now runs on GameBoost's own built-in engine: nothing else is downloaded or installed (the old OpenRGB files are removed). First supported: Gigabyte / AORUS motherboards with RGB Fusion 2, including the ARGB D_LED headers where case fans, coolers and strips plug in (LED counts are detected automatically on boards that support it), the LED_CPU / LED_C 12V RGB headers and the onboard lights, with board-specific names. Effects: Static, Breathing, Flashing, Double Flash, Color Cycle, Wave, Random, per-LED Direct control, and Save to device.",
-  "size": 3993088,
-  "sha256": "833ff362e92c9f3b7a5f6426353c30b3b60418619b5cfe8cb05189ca15e94cba",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-9.9.exe"
+  "notes": "RGB: the motherboard device now shows a Details section (controller, firmware, matched board layout, zones, and whether Windows accepted the lighting commands) with a Copy details button, to pin down why changes don't show.",
+  "size": 3995136,
+  "sha256": "198820da5cbf7fd215371dad75f1cef24dfded7ddd17dfb422f6557171c5e19c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.0.exe"
 }

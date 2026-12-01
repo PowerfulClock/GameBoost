@@ -52,6 +52,7 @@ namespace GameBoost
         public void UpdateLeds(RgbDevice d, uint[] colors) { var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone(); r.UpdateLeds(d.Colors); }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
+        public string Diag(RgbDevice d) { var r = Of(d) as Fusion2Usb; return r != null ? r.Diagnostics : ""; }
         public void Poll() { }
         public void Dispose() { foreach (var d in drivers) { try { d.Close(); } catch { } } drivers.Clear(); }
     }
@@ -67,8 +68,8 @@ namespace GameBoost
         [DllImport("hid.dll")] static extern bool HidD_GetPreparsedData(SafeFileHandle h, out IntPtr p);
         [DllImport("hid.dll")] static extern bool HidD_FreePreparsedData(IntPtr p);
         [DllImport("hid.dll")] static extern int HidP_GetCaps(IntPtr p, ref HIDP_CAPS c);
-        [DllImport("hid.dll")] static extern bool HidD_SetFeature(SafeFileHandle h, byte[] b, int len);
-        [DllImport("hid.dll")] static extern bool HidD_GetFeature(SafeFileHandle h, byte[] b, int len);
+        [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_SetFeature(SafeFileHandle h, byte[] b, int len);
+        [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_GetFeature(SafeFileHandle h, byte[] b, int len);
         [DllImport("setupapi.dll", SetLastError = true)] static extern IntPtr SetupDiGetClassDevs(ref Guid g, IntPtr e, IntPtr w, int flags);
         [DllImport("setupapi.dll", SetLastError = true)] static extern bool SetupDiEnumDeviceInterfaces(IntPtr h, IntPtr d, ref Guid g, int i, ref SP_DEVICE_INTERFACE_DATA data);
         [DllImport("setupapi.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool SetupDiGetDeviceInterfaceDetail(IntPtr h, ref SP_DEVICE_INTERFACE_DATA data, IntPtr detail, int size, out int req, IntPtr info);
@@ -76,6 +77,7 @@ namespace GameBoost
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr t);
 
         public string Path; public ushort Vid, Pid, UsagePage, Usage; public int FeatureLen; SafeFileHandle h; readonly object lk = new object();
+        public int Writes, Fails, LastError;
 
         public static List<Hid> Enumerate(Func<ushort, ushort, bool> wanted)
         {
@@ -126,16 +128,19 @@ namespace GameBoost
         {
             lock (lk)
             {
-                var b = new byte[Math.Max(FeatureLen, data.Length)]; Array.Copy(data, b, Math.Min(data.Length, b.Length));
-                return HidD_SetFeature(h, b, b.Length);
+                var b = new byte[FeatureLen > 0 ? FeatureLen : data.Length]; Array.Copy(data, b, Math.Min(data.Length, b.Length));
+                bool ok = HidD_SetFeature(h, b, b.Length); Writes++;
+                if (!ok) { Fails++; LastError = Marshal.GetLastWin32Error(); }
+                return ok;
             }
         }
         public virtual byte[] GetFeature(byte reportId)
         {
             lock (lk)
             {
-                var b = new byte[Math.Max(FeatureLen, 64)]; b[0] = reportId;
-                return HidD_GetFeature(h, b, Math.Max(FeatureLen, 64)) ? b : null;
+                var b = new byte[FeatureLen > 0 ? FeatureLen : 64]; b[0] = reportId;
+                if (HidD_GetFeature(h, b, b.Length)) return b.Length >= 64 ? b : b.Concat(new byte[64 - b.Length]).ToArray();
+                LastError = Marshal.GetLastWin32Error(); return null;
             }
         }
         public void Dispose() { try { if (h != null) h.Dispose(); } catch { } }
@@ -150,6 +155,8 @@ namespace GameBoost
         readonly Hid hid; readonly ushort pid; byte deviceNum, cmdFlags, stripDetect; uint calStrip0, calStrip1, calStrip2, calStrip3, calMain, effMask; int effectDisabled = -1;
         readonly int[] argbCount = new int[6]; public RgbDevice Device { get; private set; }
         class Z { public string Name; public int Idx; public bool Argb; public int Count; }
+        string layoutName = "", fw = "", product = "";
+        public string Diagnostics { get { return "Controller 048D:" + pid.ToString("X4") + " #" + deviceNum + " · " + product + " · firmware " + fw + " · layout: " + layoutName + " · flags " + cmdFlags.ToString("X2") + "/" + stripDetect + " · report " + hid.FeatureLen + " bytes · writes " + hid.Writes + ", failed " + hid.Fails + (hid.Fails > 0 ? " (Windows error " + hid.LastError + ")" : ""); } }
         readonly List<Z> zones = new List<Z>();
         static readonly ushort[] Pids = { 0x8297, 0x8950, 0x5702, 0x5711 };
 
@@ -182,6 +189,7 @@ namespace GameBoost
         {
             Cc(0x60, 0); var r = hid.GetFeature(RID); if (r == null || r.Length < 64) return false;
             deviceNum = r[2]; stripDetect = r[3]; cmdFlags = r[11];
+            fw = r[4] + "." + r[5] + "." + r[6] + "." + r[7]; product = Encoding.ASCII.GetString(r, 12, 28).Split('\0')[0].Trim();
             argbCount[0] = r[8] & 15; argbCount[1] = r[8] >> 4; argbCount[2] = r[9] & 15; argbCount[3] = r[9] >> 4; argbCount[4] = r[10] & 15; argbCount[5] = r[10] >> 4;
             calStrip0 = BitConverter.ToUInt32(r, 44); calStrip1 = BitConverter.ToUInt32(r, 48); calMain = BitConverter.ToUInt32(r, 52);
             if (pid == 0x5711) { Cc(0x61, 0); var c = hid.GetFeature(RID); if (c != null && c.Length >= 20) { calStrip2 = BitConverter.ToUInt32(c, 4); calStrip3 = BitConverter.ToUInt32(c, 8); } }
@@ -210,7 +218,7 @@ namespace GameBoost
                 string generic = pid == 0x5711 ? (deviceNum == 1 ? "GENERIC IT5711 MCU1 LAYOUT" : "GENERIC IT5711 LAYOUT") : pid == 0x8950 ? "GENERIC IT82950 LAYOUT" : deviceNum == 1 ? "GENERIC IT8297/IT5702 MCU1 LAYOUT" : "GENERIC IT8297/IT5702 LAYOUT";
                 lay = layouts.Select(l => l.Split('|')).FirstOrDefault(p => p.Length == 4 && p[0] == generic) ?? new[] { generic, "0", "5F", "5,0,1024,D_LED1;6,0,1024,D_LED2;0,1,1,LED 1;1,1,1,LED 2;2,1,1,LED 3;3,1,1,LED 4;4,1,1,LED 5" };
             }
-            effMask = Convert.ToUInt32(lay[2], 16);
+            effMask = Convert.ToUInt32(lay[2], 16); layoutName = lay[0] + (board.Length > 0 && !lay[0].Equals(board, StringComparison.OrdinalIgnoreCase) ? " (board \"" + board + "\" not in list)" : "");
             foreach (var z in lay[3].Split(';'))
             {
                 var p = z.Split(new[] { ',' }, 4); if (p.Length < 4) continue;
