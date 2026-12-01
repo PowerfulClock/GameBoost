@@ -1,8 +1,8 @@
 {
-  "version": "10.6",
+  "version": "10.7",
   "date": "2026-11-30",
-  "notes": "RGB: added a driver for RGB memory with an ENE lighting controller, which covers your G.Skill Trident Z Neo RGB (and Trident Z RGB / Royal and many others). Each stick appears as its own device with Direct per-LED color plus Static, Breathing, Flashing, Spectrum Cycle, Rainbow Wave, Chase and more, speed and direction, and Save to device. Uses the same PawnIO SMBus access as the motherboard lighting.",
-  "size": 4110848,
-  "sha256": "5d80fc83e84547ff332c9fbf9a54cee0b97d2dd9e1e90a2da4febfd4338f81d2",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.6.exe"
+  "notes": "RGB: fixed the Gigabyte motherboard showing only generic 'Onboard' lights with no fan or CPU headers when the board model isn't in the layout list. It now uses the standard Gigabyte layout (the same 7 areas RGB Fusion shows): I/O Cover, LED_C1 / LED_C2 12V RGB headers (CPU cooler), LED_CPU, PCI-E Accent, and the D_LED1 / D_LED2 addressable headers for case fans, with per-LED control and LED counts.",
+  "size": 4111872,
+  "sha256": "91e2ad755365b232c7abf039c13e0a01665917c6f8a32657afd29d46c6886f81",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-10.7.exe"
 }

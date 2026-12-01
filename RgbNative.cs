@@ -236,7 +236,13 @@ namespace GameBoost
             }
             string board = BoardName();
             Func<string, string[]> find = n => layouts.Select(l => l.Split('|')).FirstOrDefault(p => p.Length == 4 && p[0].Equals(n, StringComparison.OrdinalIgnoreCase) && p[1] == deviceNum.ToString());
-            var lay = find(board);
+            var lay = find(board) ?? layouts.Select(l => l.Split('|')).FirstOrDefault(p => p.Length == 4 && p[0].Equals(board, StringComparison.OrdinalIgnoreCase));
+            if (lay == null && pid != 0x5711 && pid != 0x8950)
+            {
+                // Board not in the list: use the layout these controllers almost always have (what RGB Fusion shows as
+                // 5 single areas plus two digital D_LED headers), with the names most Gigabyte boards use for each slot
+                lay = new[] { "Standard Gigabyte layout", "0", "5F", "0,1,1,I/O Cover;1,1,1,LED_C1 (12V RGB header, often the CPU cooler);2,1,1,LED_CPU / Chipset;3,1,1,PCI-E Accent;4,1,1,LED_C2 (12V RGB header);5,0,1024,D_LED1 (case fans / ARGB);6,0,1024,D_LED2 (case fans / ARGB)" };
+            }
             if (lay == null)
             {
                 string generic = pid == 0x5711 ? (deviceNum == 1 ? "GENERIC IT5711 MCU1 LAYOUT" : "GENERIC IT5711 LAYOUT") : pid == 0x8950 ? "GENERIC IT82950 LAYOUT" : deviceNum == 1 ? "GENERIC IT8297/IT5702 MCU1 LAYOUT" : "GENERIC IT8297/IT5702 LAYOUT";
