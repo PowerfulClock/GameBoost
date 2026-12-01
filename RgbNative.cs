@@ -48,6 +48,8 @@ namespace GameBoost
                 if (!th.Join(3000)) { log.AppendLine("• Graphics card: its lighting chip didn't respond in time, so GameBoost skipped it"); Settings.Set("gpuI2cBad", 1); }
                 else { Settings.Set("gpuI2cBusy", 0); lock (gl) log.Append(gl); if (found != null) drivers.AddRange(found); }
             }
+            // Keyboards and mice (Corsair, SteelSeries)
+            try { drivers.AddRange(Periph.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Keyboard / mouse scan failed: " + ex.Message); }
             // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
             if (CpuTemp.Installed)
             {
@@ -63,7 +65,7 @@ namespace GameBoost
             for (int i = 0; i < drivers.Count; i++)
             {
                 var d = drivers[i].Device; d.Id = (uint)i;
-                if (d.LedCount >= 4 && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
+                if ((d.LedCount >= 4 || d.Type == 5 || d.Type == 6) && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
                 {
                     int off = d.Modes.FindIndex(x => x.Name == "Off"); if (off < 0) off = d.Modes.Count;
                     for (int k = 0; k < SoftFx.All.Length; k++) { if (d.Modes.Any(x => x.Name == SoftFx.All[k].Name)) continue; d.Modes.Insert(off++, SoftFx.Mode(k)); }
@@ -92,7 +94,7 @@ namespace GameBoost
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()
@@ -124,7 +126,7 @@ namespace GameBoost
         [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(IntPtr h);
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr t);
 
-        public string Path; public ushort Vid, Pid, UsagePage, Usage; public int FeatureLen; SafeFileHandle h; readonly object lk = new object();
+        public string Path; public ushort Vid, Pid, UsagePage, Usage; public int FeatureLen, OutputLen, Interface = -1; SafeFileHandle h; readonly object lk = new object();
         public int Writes, Fails, LastError;
 
         public static List<Hid> Enumerate(Func<ushort, ushort, bool> wanted)
@@ -149,6 +151,7 @@ namespace GameBoost
                         ushort vid = Convert.ToUInt16(m.Groups[1].Value, 16), pid = Convert.ToUInt16(m.Groups[2].Value, 16);
                         if (!wanted(vid, pid)) continue;
                         var hd = new Hid { Path = path, Vid = vid, Pid = pid };
+                        var mi = System.Text.RegularExpressions.Regex.Match(path, "mi_([0-9a-f]{2})", System.Text.RegularExpressions.RegexOptions.IgnoreCase); if (mi.Success) hd.Interface = Convert.ToInt32(mi.Groups[1].Value, 16);
                         if (hd.Open()) list.Add(hd);
                     }
                     finally { Marshal.FreeHGlobal(buf); }
@@ -166,7 +169,7 @@ namespace GameBoost
             if (HidD_GetPreparsedData(h, out pp))
             {
                 var caps = new HIDP_CAPS { Reserved = new ushort[17] };
-                if (HidP_GetCaps(pp, ref caps) == 0x00110000) { UsagePage = caps.UsagePage; Usage = caps.Usage; FeatureLen = caps.FeatureReportByteLength; }
+                if (HidP_GetCaps(pp, ref caps) == 0x00110000) { UsagePage = caps.UsagePage; Usage = caps.Usage; FeatureLen = caps.FeatureReportByteLength; OutputLen = caps.OutputReportByteLength; }
                 HidD_FreePreparsedData(pp);
             }
             return true;
@@ -178,6 +181,18 @@ namespace GameBoost
             {
                 var b = new byte[FeatureLen > 0 ? FeatureLen : data.Length]; Array.Copy(data, b, Math.Min(data.Length, b.Length));
                 bool ok = HidD_SetFeature(h, b, b.Length); Writes++;
+                if (!ok) { Fails++; LastError = Marshal.GetLastWin32Error(); }
+                return ok;
+            }
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] static extern bool WriteFile(SafeFileHandle h, byte[] b, int n, out int written, IntPtr ov);
+        // Output report (hid_write); buf[0] is the report ID, padded to the device's output report size
+        public virtual bool Write(byte[] data)
+        {
+            lock (lk)
+            {
+                var b = new byte[OutputLen > 0 ? OutputLen : data.Length]; Array.Copy(data, b, Math.Min(data.Length, b.Length));
+                int w; bool ok = WriteFile(h, b, b.Length, out w, IntPtr.Zero); Writes++;
                 if (!ok) { Fails++; LastError = Marshal.GetLastWin32Error(); }
                 return ok;
             }
