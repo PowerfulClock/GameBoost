@@ -277,7 +277,7 @@ namespace GameBoost
             if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true; fanStarted = DateTime.Now;
             new Thread(() => { try { FanWork(); } catch (Exception ex) { fanBusy = false; Log("Fan check error (recovered): " + ex.Message); } }) { IsBackground = true }.Start();
         }
-        DateTime fanStarted, lastGuardLog; int driverResets;
+        DateTime fanStarted, lastGuardLog, lastKick; int kicks; int driverResets;
 
         void FanWork()
         {
@@ -345,6 +345,17 @@ namespace GameBoost
                     if (stopped && fanApplied >= 30 && (DateTime.Now - fanSetAt).TotalSeconds > 8) zeroStreak++; else zeroStreak = 0;
                     // Fans much faster than GameBoost asked for? Something else is overriding them.
                     if (!double.IsNaN(fs) && fanApplied >= 0 && fs >= fanApplied + 30) overrideStreak++; else overrideStreak = 0;
+                    // The card's firmware has taken the fans although the driver still says "manual": shake it loose by handing the fans
+                    // to the card for a moment and taking them back (what resetting the fan in Afterburner does). Tries again every 20 s.
+                    if (overrideStreak >= 2 && fanApplied >= 30 && (DateTime.Now - lastKick).TotalSeconds > 20)
+                    {
+                        lastKick = DateTime.Now; kicks++;
+                        NvFan.Set(-1); Thread.Sleep(400); NvFan.Set(fanApplied); Thread.Sleep(1500);
+                        var after = Nv.Query("fan.speed"); double fs2 = Nv.Num(after, "fan.speed");
+                        bool fixedIt = !double.IsNaN(fs2) && fs2 < fanApplied + 20;
+                        if (kicks <= 5 || kicks % 20 == 0) Log("GPU fans jumped to " + fs + "% (asked " + fanApplied + "%) at " + gt.ToString("0") + " °C: took fan control back from the card" + (fixedIt ? ", fans back to " + fs2 + "%." : (double.IsNaN(fs2) ? "." : ", but the card kept them at " + fs2 + "% (its firmware is holding them).")));
+                        if (fixedIt) { overrideStreak = 0; fanSetAt = DateTime.Now; }
+                    }
                     if (overrideStreak == 3)
                     {
                         if (false) { int prevT = Settings.GetInt("gpuFwTakeover", 0); int nt = prevT == 0 ? (int)gt : Math.Min(prevT, (int)gt); if (nt != prevT) { Settings.Set("gpuFwTakeover", nt); Log("Learned: this card's firmware forces its fans to 100% at about " + nt + " °C. GameBoost will now ramp the fans a little before that point so it doesn't happen."); } }

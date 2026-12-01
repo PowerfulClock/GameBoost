@@ -1,8 +1,8 @@
 {
-  "version": "12.2",
+  "version": "12.3",
   "date": "2026-12-01",
-  "notes": "GPU fan: removed the 12.1 temperature-learning change; your fan curve is back exactly as you set it.",
-  "size": 4149248,
-  "sha256": "e5ceca716faf169702952a9e7c8726c8fc963875d8e2e476c9de6458f44b2182",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.2.exe"
+  "notes": "GPU fan: when the card suddenly blasts its fans past your curve, GameBoost now takes fan control back within a few seconds instead of only reporting it.",
+  "size": 4149760,
+  "sha256": "e8232865ae6f21a528d91d2fa59a1de7d0e063aa4afbf69bc206de8257499d73",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.3.exe"
 }
