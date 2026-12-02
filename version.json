@@ -1,8 +1,8 @@
 {
-  "version": "13.2",
+  "version": "13.3",
   "date": "2026-12-01",
-  "notes": "RGB: a slow device is given 4 s instead of 1.5 s and gets retried on your next change instead of being skipped until a rescan; the log names any slow or unresponsive device.",
+  "notes": "RGB fix: All devices colors now use the same per-LED method as changing a device on its own, so every device follows every color change.",
   "size": 4167680,
-  "sha256": "81dfe06750515ca4500e09e6c5da31f6e289c83bbf084f3eff03376f2d413be2",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.2.exe"
+  "sha256": "ea8dc935faaeaf42b9d8084a2096399f92176b8e056e2c4d251fce0981f440e1",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.3.exe"
 }

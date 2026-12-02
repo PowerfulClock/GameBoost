@@ -214,7 +214,7 @@ namespace GameBoost
                 foreach (var d in rgbDevs.ToList())
                 {
                     var dt = DateTime.Now;
-                    bool ok = what == "static" ? RgbSolid(d, col, br, false) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
+                    bool ok = what == "static" ? RgbSolid(d, col, br, true) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
                     if (!ok) skipped++;
                     res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms");
                     Ui(() => RgbSaveDevice(d));
