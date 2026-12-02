@@ -9,7 +9,7 @@ namespace GameBoost
     // Keyboards and mice. Every one is driven per LED ("direct"); GameBoost's own patterns animate them.
     abstract class Periph : IRgbDriver
     {
-        protected Hid hid; public RgbDevice Device { get; protected set; } protected uint[] last = new uint[0]; protected Timer keep; protected int keepMs;
+        protected Hid hid; public Hid HidDev { get { return hid; } } public RgbDevice Device { get; protected set; } protected uint[] last = new uint[0]; protected Timer keep; protected int keepMs;
         protected void Build(int type, string name, string vendor, string desc, int leds, string zone)
         {
             const uint PERLED = 32;

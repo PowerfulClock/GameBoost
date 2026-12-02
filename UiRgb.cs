@@ -213,14 +213,16 @@ namespace GameBoost
                 int skipped = 0; var res = new List<string>(); var t0 = DateTime.Now;
                 foreach (var d in rgbDevs.ToList())
                 {
-                    var dt = DateTime.Now;
+                    var dt = DateTime.Now; string c0 = rgbCli != null ? rgbCli.Counts(d) : "";
                     bool ok = what == "static" ? RgbSolid(d, col, br, true) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
                     if (!ok) skipped++;
-                    res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms");
+                    res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms [" + (d.Mode != null ? d.Mode.Name : "?") + " " + c0 + "→" + (rgbCli != null ? rgbCli.Counts(d) : "") + "]");
                     Ui(() => RgbSaveDevice(d));
                 }
                 var slow = rgbCli != null ? rgbCli.TakeSlow() : new List<string>(); var sn2 = rgbCli != null ? rgbCli.StuckNames() : "";
                 if (slow.Count > 0 || sn2.Length > 0) Log("RGB All devices #" + seq + ": slow " + string.Join("; ", slow) + (sn2.Length > 0 ? " · not responding: " + sn2 : ""));
+                var riv = RgbDetect.FusionProcs.Concat(new[] { "SteelSeriesGG", "iCUE", "Corsair.Service" }).Where(n => System.Diagnostics.Process.GetProcessesByName(n).Length > 0).ToList();
+                if (riv.Count > 0) Log("RGB: other lighting apps running: " + string.Join(", ", riv));
                 Log("RGB All devices #" + seq + " done after " + (int)(t0 - queued).TotalMilliseconds + "ms wait: " + string.Join(", ", res));
                 Ui(() => { RgbBuildDevices(); if (skipped > 0) Notify(skipped + " device" + (skipped == 1 ? " doesn't" : "s don't") + " have that effect and kept their lighting", Theme.Blue); });
             });

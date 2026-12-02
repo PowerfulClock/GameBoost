@@ -1,8 +1,8 @@
 {
-  "version": "13.3",
+  "version": "13.4",
   "date": "2026-12-01",
-  "notes": "RGB fix: All devices colors now use the same per-LED method as changing a device on its own, so every device follows every color change.",
-  "size": 4167680,
-  "sha256": "ea8dc935faaeaf42b9d8084a2096399f92176b8e056e2c4d251fce0981f440e1",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.3.exe"
+  "notes": "RGB diagnostics: the log shows, for every device, which mode was used and whether its chip accepted the commands, for both All devices and single-device changes.",
+  "size": 4168704,
+  "sha256": "8dc748797ca8a8bb80aca6812c0599fe5d1b96e9871a9ecc933c163d84645071",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.4.exe"
 }

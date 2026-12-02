@@ -80,6 +80,16 @@ namespace GameBoost
         public readonly System.Collections.Concurrent.ConcurrentQueue<string> SlowQ = new System.Collections.Concurrent.ConcurrentQueue<string>();
         List<string> SlowLog { get { return slowProxy ?? (slowProxy = new List<string>()); } } List<string> slowProxy;
         public List<string> TakeSlow() { var l = slowProxy; slowProxy = null; return l ?? new List<string>(); }
+        // write / fail counters of the chip behind a device, for the log
+        public string Counts(RgbDevice d)
+        {
+            var r = d.Id < drivers.Count ? drivers[(int)d.Id] : null; Hid h = null;
+            if (r is FusionGroup) h = ((FusionGroup)r).Controller.HidDev; else if (r is Periph) h = ((Periph)r).HidDev;
+            if (h != null) return h.Writes + "w/" + h.Fails + "f" + (h.Fails > 0 ? " err " + h.LastError : "");
+            if (r is EneDram) return ((EneDram)r).Writes + "w/" + ((EneDram)r).Fails + "f";
+            if (r is ZotacV2Gpu) return ((ZotacV2Gpu)r).Writes + "w/" + ((ZotacV2Gpu)r).Fails + "f";
+            return "";
+        }
         public void Unstick() { lock (stuck) stuck.Clear(); }
         public string StuckNames() { lock (stuck) return string.Join(", ", stuck.Select(x => x.Device.Name)); }
         void Guard(IRgbDriver r, Action a)
@@ -242,6 +252,7 @@ namespace GameBoost
     // where case fans, coolers and strips plug in. Board zone layouts come from OpenRGB's community-collected list.
     class Fusion2Usb : IRgbDriver
     {
+        public Hid HidDev { get { return hid; } }
         const byte RID = 0xCC;
         readonly Hid hid; readonly ushort pid; byte deviceNum, cmdFlags, stripDetect; uint calStrip0, calStrip1, calStrip2, calStrip3, calMain, effMask; int effectDisabled = -1;
         readonly int[] argbCount = new int[6]; public RgbDevice Device { get; private set; }

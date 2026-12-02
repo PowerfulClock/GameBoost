@@ -409,7 +409,7 @@ namespace GameBoost
         {
             int idx = d.ActiveMode; var mm = m.Clone(); uint[] leds = (uint[])d.Colors.Clone();
             d.Modes[idx] = mm.Clone(); rgbModel.Invalidate();
-            RgbRun(() => { rgbCli.UpdateMode(d, idx, mm); if (mm.PerLed && leds.Length > 0) rgbCli.UpdateLeds(d, leds); Ui(() => { RgbSaveDevice(d); if (rebuild) RgbRebuildCard(d); else RgbBuildChipsDots(); }); });
+            RgbRun(() => { string c0 = rgbCli.Counts(d); rgbCli.UpdateMode(d, idx, mm); if (mm.PerLed && leds.Length > 0) rgbCli.UpdateLeds(d, leds); Log("RGB " + d.Name + ": " + mm.Name + " " + (mm.ModeColors && mm.Colors.Count > 0 ? Rgb.Hex(mm.Colors[0]) : leds.Length > 0 ? Rgb.Hex(leds[0]) : "") + " [" + c0 + "→" + rgbCli.Counts(d) + "]"); Ui(() => { RgbSaveDevice(d); if (rebuild) RgbRebuildCard(d); else RgbBuildChipsDots(); }); });
         }
 
         // ---------------- 3D model lighting ----------------
