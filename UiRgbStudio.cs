@@ -215,14 +215,24 @@ namespace GameBoost
             if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); }
             EdCaps("EFFECT", 18);
             var fx = EdFlow();
-            foreach (var x in new[] { new[] { "Static", "static" }, new[] { "Breathing", "breathing" }, new[] { "Rainbow", "rainbow" }, new[] { "Off", "off" } })
+            var fxList = new List<string[]> { new[] { "Static", "static" }, new[] { "Breathing", "breathing" } };
+            foreach (var f in SoftFx.All) fxList.Add(new[] { f.Name, "fx:" + f.Name });
+            fxList.Add(new[] { "Off", "off" });
+            if (rgbLastAll == "rainbow") rgbLastAll = "fx:Rainbow Wave";
+            foreach (var x in fxList)
             {
                 string k = x[1]; var p = new RgbPill(x[0]) { Sel = rgbLastAll == k, Margin = new Padding(0, 0, 8, 8) }; p.Fit();
                 p.Click += (o, e) => { RgbAllPreview(k); };
                 fx.Controls.Add(p);
             }
             EdCaps("COLOR", 12);
-            PaletteRow(rgbAllColor, c => { rgbAllColor = c; Settings.Set("rgbAllColor", Rgb.Hex(c)); RgbAllPreview(rgbLastAll == "rainbow" || rgbLastAll == "off" ? "static" : rgbLastAll); });
+            PaletteRow(rgbAllColor, c => { rgbAllColor = c; Settings.Set("rgbAllColor", Rgb.Hex(c)); RgbAllPreview(rgbLastAll == "rainbow" || rgbLastAll == "off" || (rgbLastAll.StartsWith("fx:") && !FxHasColor(rgbLastAll.Substring(3))) ? "static" : rgbLastAll); });
+            if (rgbLastAll.StartsWith("fx:"))
+            {
+                EdCaps("SPEED", 14);
+                var sp = EdSlider(0, 100, 5, rgbAllSpeed, "%");
+                sp.ValueChanged += (o, e) => { rgbAllSpeed = sp.Value; Settings.Set("rgbAllSpeed", rgbAllSpeed); Debounce("allsp", 250, () => { if (rgbState == 3 && rgbLastAll.StartsWith("fx:")) RgbAll(rgbLastAll); }); };
+            }
             EdCaps("BRIGHTNESS", 14);
             var br = EdSlider(5, 100, 5, rgbAllBright, "%");
             br.ValueChanged += (o, e) => { rgbAllBright = br.Value; Settings.Set("rgbAllBright", rgbAllBright); rgbModel.Invalidate(); Debounce("allbr", 250, () => { if (rgbState == 3 && rgbLastAll != "off") RgbAll(rgbLastAll); }); };
@@ -243,11 +253,13 @@ namespace GameBoost
                 else RgbRun(RgbTempTick);
             };
         }
+        static bool FxHasColor(string name) { var f = SoftFx.All.FirstOrDefault(x => x.Name == name); return f != null && f.Colors > 0; }
         void RgbAllPreview(string k)
         {
-            rgbLastAll = k; Settings.Set("rgbLastAll", k);
+            string prevAll = rgbLastAll; rgbLastAll = k; Settings.Set("rgbLastAll", k);
             if (rgbTempOn && k != "off") { rgbTempOn = false; Settings.Set("rgbTemp", 0); }
             if (rgbState == 3) RgbAll(k); else RgbRefreshEditor();
+            if (rgbState == 3 && (k.StartsWith("fx:") != (prevAll ?? "").StartsWith("fx:"))) RgbRefreshEditor(); // show / hide the speed slider
             rgbModel.Invalidate(); RgbBuildChipsDots();
         }
 

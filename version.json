@@ -1,8 +1,8 @@
 {
-  "version": "13.5",
+  "version": "13.6",
   "date": "2026-12-01",
-  "notes": "RGB fix: All devices now changes the motherboard, fans and CPU cooler too. The Gigabyte lighting chip drops commands sent right after an apply; GameBoost now gives it time between groups, and never sends the old color first.",
-  "size": 4169216,
-  "sha256": "27e16e6950494e4ed7c0db03f626bec54140764818521ec967ac74a85c51f084",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.5.exe"
+  "notes": "RGB: All devices now has every lighting pattern (Rainbow Wave, Rainbow Cycle, Color Wave, Comet, Meteor Rain, Theater Chase, Breathing Rainbow, Heartbeat, Twinkle, Fire, Ocean, Aurora, Police, Color Strobe) with a speed slider. Devices that can't run a pattern get their closest built-in effect.",
+  "size": 4171264,
+  "sha256": "435cc814a11ba0dc289b576634836fdc1732b2a142b910ff6cf4c6945ddbb041",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.6.exe"
 }

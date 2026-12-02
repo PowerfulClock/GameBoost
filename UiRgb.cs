@@ -28,7 +28,7 @@ namespace GameBoost
 
     partial class MainForm
     {
-                int rgbAllSeq; bool rgbGpuTold, rgbBoxOpen; RgbIo rgbCli; List<RgbDevice> rgbDevs = new List<RgbDevice>();
+                int rgbAllSeq, rgbAllSpeed = Math.Max(0, Math.Min(100, Settings.GetInt("rgbAllSpeed", 50))); bool rgbGpuTold, rgbBoxOpen; RgbIo rgbCli; List<RgbDevice> rgbDevs = new List<RgbDevice>();
         BlockingCollection<Action> rgbQ; Thread rgbThread; volatile int rgbState; // 0 off, 1 installing, 2 starting, 3 connected, 4 failed
         System.Windows.Forms.Timer rgbTimer; bool rgbScanned; uint rgbAllColor = 0xFF0050 /* blue-ish placeholder, replaced below */; int rgbAllBright = 100; string rgbLastAll = "";
         bool rgbTempOn; int rgbTempSrc; uint rgbTempLast = 0xFFFFFFFF; HashSet<uint> rgbTempReady = new HashSet<uint>();
@@ -214,7 +214,7 @@ namespace GameBoost
                 foreach (var d in rgbDevs.ToList())
                 {
                     var dt = DateTime.Now; string c0 = rgbCli != null ? rgbCli.Counts(d) : "";
-                    bool ok = what == "static" ? RgbSolid(d, col, br, true) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
+                    bool ok = what.StartsWith("fx:") ? RgbFx(d, what.Substring(3), col, br, rgbAllSpeed) : what == "static" ? RgbSolid(d, col, br, true) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
                     if (!ok) skipped++;
                     res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms [" + (d.Mode != null ? d.Mode.Name : "?") + " " + c0 + "→" + (rgbCli != null ? rgbCli.Counts(d) : "") + "]");
                     Ui(() => RgbSaveDevice(d));
@@ -256,6 +256,26 @@ namespace GameBoost
             int idx = d.FindMode("Off");
             if (idx >= 0 && d.Modes[idx].Name.Equals("Off", StringComparison.OrdinalIgnoreCase)) { rgbCli.UpdateMode(d, idx, d.Modes[idx].Clone()); return true; }
             return RgbSolid(d, 0, 100, true);
+        }
+        // A GameBoost lighting pattern on one device. Devices that can't be driven per LED (some graphics cards) get their
+        // closest built-in effect instead, so "All devices" always shows something sensible everywhere.
+        bool RgbFx(RgbDevice d, string name, uint col, int br, int speed)
+        {
+            int idx = d.Modes.FindIndex(x => x.Name == name && SoftFx.Is(x));
+            if (idx >= 0)
+            {
+                var m = d.Modes[idx].Clone(); SetBright(m, br); if (m.HasSpeed) m.Speed = (uint)(m.SpeedMin + (m.SpeedMax - m.SpeedMin) * speed / 100);
+                if (m.ModeColors && m.Colors.Count > 0) { m.Colors = m.Colors.ToList(); m.Colors[0] = col; }
+                rgbCli.UpdateMode(d, idx, m); return true;
+            }
+            string n = name.ToLowerInvariant();
+            if (n.Contains("rainbow") || n == "aurora") return RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave") || RgbSolid(d, col, br, true);
+            if (n == "heartbeat") return RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") || RgbSolid(d, col, br, true);
+            if (n == "police" || n == "color strobe" || n == "twinkle") return RgbEffect(d, col, br, "Flashing", "Double Flash", "Flash", "Strobe", "Wink") || RgbSolid(d, col, br, true);
+            if (n == "comet" || n == "meteor rain" || n == "theater chase" || n == "color wave") return RgbEffect(d, col, br, "Marquee", "Slide", "Drip", "Wave", "Rainbow Wave") || RgbSolid(d, col, br, true);
+            if (n == "fire") return RgbSolid(d, 0x0028FF, br, true);   // orange-red (packed R | G<<8 | B<<16)
+            if (n == "ocean") return RgbSolid(d, 0xFF6000, br, true);  // deep blue
+            return RgbSolid(d, col, br, true);
         }
         bool RgbEffect(RgbDevice d, uint col, int br, params string[] names)
         {
