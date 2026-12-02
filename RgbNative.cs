@@ -73,7 +73,16 @@ namespace GameBoost
             }
             return drivers.Select(d => d.Device).ToList();
         }
-        IRgbDriver Of(RgbDevice d) { return d.Id < drivers.Count ? drivers[(int)d.Id] : null; }
+        IRgbDriver Of(RgbDevice d) { var r = d.Id < drivers.Count ? drivers[(int)d.Id] : null; return r != null && stuck.Contains(r) ? null : r; }
+        // A device whose write never returns (asleep wireless receiver, busy chip) must not hold up every other device:
+        // each call gets 1.5 s; after that the device is skipped until the next scan.
+        readonly HashSet<IRgbDriver> stuck = new HashSet<IRgbDriver>(); string stuckMsg;
+        void Guard(IRgbDriver r, Action a)
+        {
+            var t = System.Threading.Tasks.Task.Run(a);
+            bool done; try { done = t.Wait(1500); } catch (AggregateException ex) { throw ex.InnerException ?? ex; }
+            if (!done) { lock (stuck) stuck.Add(r); stuckMsg = r.Device.Name + " stopped responding, so GameBoost skips it until you press Rescan. The other devices keep working."; }
+        }
         public RgbDevice Refresh(RgbDevice d) { var r = Of(d); return r != null ? r.Device : d; }
         public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
         {
@@ -81,16 +90,16 @@ namespace GameBoost
             if (SoftFx.Is(m))
             {   // switch the hardware to per-LED control; GameBoost animates the pattern
                 int di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return;
-                d.ActiveMode = di; r.UpdateMode(di, d.Modes[di].Clone(), false);
+                d.ActiveMode = di; var dm = d.Modes[di].Clone(); Guard(r, () => r.UpdateMode(di, dm, false));
                 d.Modes[idx] = m.Clone(); d.ActiveMode = idx; return;
             }
-            r.UpdateMode(idx, m.Clone(), save); d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
+            var mc = m.Clone(); Guard(r, () => r.UpdateMode(idx, mc, save)); d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
         }
         public void UpdateLeds(RgbDevice d, uint[] colors)
         {
             var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone();
-            if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.ActiveMode = di; try { r.UpdateLeds(d.Colors); } finally { d.ActiveMode = keep; } }
-            else r.UpdateLeds(d.Colors);
+            if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.ActiveMode = di; try { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; } }
+            else { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); }
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
@@ -99,6 +108,7 @@ namespace GameBoost
         int smbSeen;
         public string TakeProblem()
         {
+            if (stuckMsg != null) { var s = stuckMsg; stuckMsg = null; return s; }
             foreach (var d in drivers.OfType<FusionGroup>().Select(g => g.Controller).Distinct()) { var p = d.TakeProblem(); if (p != null) return p; }
             foreach (var d in drivers.OfType<Fusion2Smbus>()) if (d.Fails != smbSeen) { smbSeen = d.Fails; return "The motherboard's lighting chip didn't accept " + d.Fails + " SMBus write" + (d.Fails == 1 ? "" : "s") + "."; }
             return null;

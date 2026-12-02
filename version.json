@@ -1,8 +1,8 @@
 {
-  "version": "12.9",
+  "version": "13.0",
   "date": "2026-12-01",
-  "notes": "RGB profiles: save up to 6 lighting setups (every device's effect, colors and speed, plus All-devices and temperature-color choices) and load any of them with one click.",
-  "size": 4164608,
-  "sha256": "889d159d6a41621c9e9a0add4b3c96122e88a2518e79638d5e86a3d7bfbf1d4c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.9.exe"
+  "notes": "RGB fix: one device that stops answering (often a mouse or keyboard receiver) no longer freezes the All devices color changes; it's skipped and named so everything else keeps changing.",
+  "size": 4166144,
+  "sha256": "ff5336495c60ebdceefe313ec1a97f2ffcf1e56c8f31640d46c43e2d589997a1",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.0.exe"
 }
