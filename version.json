@@ -1,8 +1,8 @@
 {
-  "version": "13.9",
+  "version": "14.0",
   "date": "2026-12-02",
-  "notes": "Fix: no white flash when switching pages or changing RGB settings.",
-  "size": 4178432,
-  "sha256": "b34c49b9e07956cc74ef22dd10d6c1584b2572d513477b3e69e95fa5d3407fcb",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.9.exe"
+  "notes": "Health check and Gaming session now check the GPU hot spot / memory temperature: peak, how far above the GPU it runs, and whether it reaches the card's 105-110 \u00b0C protection point (with advice when the gap points to old paste or pads).",
+  "size": 4180992,
+  "sha256": "155c827f33298ba6467668400efec0e4f1d865b8ae7d01c41712424eb7eaa1c5",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.0.exe"
 }

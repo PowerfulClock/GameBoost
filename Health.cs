@@ -292,6 +292,8 @@ namespace GameBoost
                         else R(0, "GPU idle temperature", t + " °C", "Normal idle temperature (30-50 °C).");
                     }
                     else R(1, "GPU temperature", t + " °C at " + u + "% load", "Use the Gaming session monitor below for a proper under-load heat check.");
+                    try { if (!double.IsNaN(t)) { NvFan.Hidden(t); double h = NvFan.Hottest; if (!double.IsNaN(h) && h > t)
+                        R(h - t > 25 && u < 25 ? 2 : h >= 105 ? 3 : 0, "GPU hot spot / memory", h.ToString("0") + " °C (" + (h - t).ToString("0") + " °C above the GPU)", h - t > 25 && u < 25 ? "A big gap even at idle. That points to dried thermal paste or worn memory pads." : h >= 105 ? "At the card's protection point. Check airflow and dust, or lower the power limit." : "The hottest spot on the card. Run the Gaming session monitor to see it under load (limit 105-110 °C)."); } } catch { }
                     double wc = Nv.Num(d, "pcie.link.width.current"), wm = Nv.Num(d, "pcie.link.width.max");
                     if (!double.IsNaN(wc) && !double.IsNaN(wm))
                     {
@@ -366,7 +368,7 @@ namespace GameBoost
     // Records GPU/CPU behaviour while you actually play
     class SessionMonitor
     {
-        public class Sample { public double GpuT = double.NaN, GpuU = double.NaN, GpuClk = double.NaN, GpuMax = double.NaN, GpuW = double.NaN, GpuLim = double.NaN, Fan = double.NaN, CpuU = double.NaN, CpuMHz = double.NaN, CpuLim = double.NaN, CpuT = double.NaN; public bool GpuThermal; }
+        public class Sample { public double Hot = double.NaN, GpuT = double.NaN, GpuU = double.NaN, GpuClk = double.NaN, GpuMax = double.NaN, GpuW = double.NaN, GpuLim = double.NaN, Fan = double.NaN, CpuU = double.NaN, CpuMHz = double.NaN, CpuLim = double.NaN, CpuT = double.NaN; public bool GpuThermal; }
         public event Action<Sample> OnSample;
         public List<Sample> Samples = new List<Sample>();
         volatile bool running; Thread th; HwInfo hw;
@@ -387,6 +389,7 @@ namespace GameBoost
                         {
                             var d = Nv.Query(Nv.Live);
                             if (d != null) { s.GpuT = Nv.Num(d, "temperature.gpu"); s.GpuU = Nv.Num(d, "utilization.gpu"); s.GpuClk = Nv.Num(d, "clocks.sm"); s.GpuMax = Nv.Num(d, "clocks.max.sm"); s.GpuW = Nv.Num(d, "power.draw"); s.GpuLim = Nv.Num(d, "power.limit"); s.Fan = Nv.Num(d, "fan.speed"); }
+                            try { if (!double.IsNaN(s.GpuT)) { NvFan.Hidden(s.GpuT); s.Hot = NvFan.Hottest; } } catch { }
                             if (i++ % 3 == 0) { var t = Nv.Throttle(); if (t != null) s.GpuThermal = t.Any(kv => kv.Key.Contains("thermal") && kv.Value.StartsWith("Active")); }
                         }
                         var c = clk.Sample(); s.CpuMHz = c[1]; s.CpuLim = c[2]; s.CpuU = c[3]; s.CpuT = ThermalZone.CpuC();
@@ -429,6 +432,17 @@ namespace GameBoost
                     else R(0, "GPU clocks under load", clk.ToString("N0") + " MHz avg", "Boosting normally while gaming.");
                 }
                 if (maxU < 60) R(1, "GPU load", "peaked at " + maxU.ToString("0") + "%", "The GPU wasn't working hard: the game is CPU-limited, light, or FPS-capped. Totally fine, but the heat check is less conclusive.");
+                // The hottest spot on the card (GPU hot spot or GDDR6X memory junction): the card protects itself around 105-110 °C
+                var hs = g.Where(x => !double.IsNaN(x.Hot) && x.Hot > x.GpuT).ToList();
+                if (hs.Count > 0)
+                {
+                    var pk = hs.OrderByDescending(x => x.Hot).First(); double hmax = pk.Hot, gap = hs.Max(x => x.Hot - x.GpuT);
+                    string hv = "max " + hmax.ToString("0") + " °C (" + gap.ToString("0") + " °C above the GPU)";
+                    string why = gap > 25 ? " A gap this big usually means dried thermal paste or worn memory pads; a repaste / new pads typically drops it 10-20 °C." : "";
+                    if (hmax >= 105) R(3, "GPU hot spot / memory", hv, "At the point where the card forces its fans to 100% and starts protecting itself (105-110 °C). Lower the power limit 10-15% on Overclocking, clean dust, improve airflow." + why);
+                    else if (hmax >= 95) R(2, "GPU hot spot / memory", hv, "Hot but within spec (cards protect themselves at 105-110 °C). A 10% lower power limit would add headroom." + why);
+                    else R(0, "GPU hot spot / memory", hv, "Healthy: the hottest part of the card stays well under its 105-110 °C limit." + why);
+                }
                 var fans = g.Where(x => !double.IsNaN(x.Fan)).ToList();
                 if (fans.Count > 0 && max > 75 && fans.Max(x => x.Fan) < 5) R(3, "GPU fans", "0% at " + max.ToString("0") + " °C", "The fans never spun up while the GPU was hot. Check that they work.");
             }
