@@ -1,8 +1,8 @@
 {
-  "version": "13.1",
+  "version": "13.2",
   "date": "2026-12-01",
-  "notes": "RGB: the log now records every All devices change and how each device responded, to track down colors only changing once.",
-  "size": 4166656,
-  "sha256": "38d2b8af6cdf488c780af857ac6cd0841e2ead129ea96621e68b4d12a129bfc4",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.1.exe"
+  "notes": "RGB: a slow device is given 4 s instead of 1.5 s and gets retried on your next change instead of being skipped until a rescan; the log names any slow or unresponsive device.",
+  "size": 4167680,
+  "sha256": "81dfe06750515ca4500e09e6c5da31f6e289c83bbf084f3eff03376f2d413be2",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.2.exe"
 }

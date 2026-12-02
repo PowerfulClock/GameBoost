@@ -206,6 +206,7 @@ namespace GameBoost
             if (rgbState != 3) return;
             rgbLastAll = what; uint col = rgbAllColor; int br = rgbAllBright; if (rgbTempOn && what != "off") { rgbTempOn = false; Settings.Set("rgbTemp", 0); Notify("Temperature colors turned off so your choice shows", Theme.Blue); RgbBuildAllCard(); }
             int seq = ++rgbAllSeq; var queued = DateTime.Now;
+            if (rgbCli != null) { var sn = rgbCli.StuckNames(); if (sn.Length > 0) Log("RGB: giving these another try: " + sn); rgbCli.Unstick(); }
             Log("RGB All devices: " + what + " " + Rgb.Hex(col) + " requested (#" + seq + ", " + (rgbQ == null ? 0 : rgbQ.Count) + " job(s) waiting" + (rgbFxBusy ? ", pattern frame running" : "") + ")");
             RgbRun(() =>
             {
@@ -218,6 +219,8 @@ namespace GameBoost
                     res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms");
                     Ui(() => RgbSaveDevice(d));
                 }
+                var slow = rgbCli != null ? rgbCli.TakeSlow() : new List<string>(); var sn2 = rgbCli != null ? rgbCli.StuckNames() : "";
+                if (slow.Count > 0 || sn2.Length > 0) Log("RGB All devices #" + seq + ": slow " + string.Join("; ", slow) + (sn2.Length > 0 ? " · not responding: " + sn2 : ""));
                 Log("RGB All devices #" + seq + " done after " + (int)(t0 - queued).TotalMilliseconds + "ms wait: " + string.Join(", ", res));
                 Ui(() => { RgbBuildDevices(); if (skipped > 0) Notify(skipped + " device" + (skipped == 1 ? " doesn't" : "s don't") + " have that effect and kept their lighting", Theme.Blue); });
             });

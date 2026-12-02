@@ -77,11 +77,18 @@ namespace GameBoost
         // A device whose write never returns (asleep wireless receiver, busy chip) must not hold up every other device:
         // each call gets 1.5 s; after that the device is skipped until the next scan.
         readonly HashSet<IRgbDriver> stuck = new HashSet<IRgbDriver>(); string stuckMsg;
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> SlowQ = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        List<string> SlowLog { get { return slowProxy ?? (slowProxy = new List<string>()); } } List<string> slowProxy;
+        public List<string> TakeSlow() { var l = slowProxy; slowProxy = null; return l ?? new List<string>(); }
+        public void Unstick() { lock (stuck) stuck.Clear(); }
+        public string StuckNames() { lock (stuck) return string.Join(", ", stuck.Select(x => x.Device.Name)); }
         void Guard(IRgbDriver r, Action a)
         {
             var t = System.Threading.Tasks.Task.Run(a);
-            bool done; try { done = t.Wait(1500); } catch (AggregateException ex) { throw ex.InnerException ?? ex; }
-            if (!done) { lock (stuck) stuck.Add(r); stuckMsg = r.Device.Name + " stopped responding, so GameBoost skips it until you press Rescan. The other devices keep working."; }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            bool done; try { done = t.Wait(4000); } catch (AggregateException ex) { throw ex.InnerException ?? ex; }
+            if (sw.ElapsedMilliseconds > 700) SlowLog.Add(r.Device.Name + " took " + sw.ElapsedMilliseconds + " ms");
+            if (!done) { lock (stuck) stuck.Add(r); stuckMsg = r.Device.Name + " stopped responding, so GameBoost skips it for now (it gets another try on your next change)."; }
         }
         public RgbDevice Refresh(RgbDevice d) { var r = Of(d); return r != null ? r.Device : d; }
         public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
