@@ -1,8 +1,8 @@
 {
-  "version": "12.8",
+  "version": "12.9",
   "date": "2026-12-01",
-  "notes": "GPU fan: found the cause of the 100% blasts. The card's hottest internal sensor (GDDR6X memory) reaches ~103 \u00b0C while the core is only ~73 \u00b0C, and the firmware then forces full speed. GameBoost now watches that sensor and raises the fans smoothly from 94 \u00b0C so the card never gets there. VRAM reading corrected.",
-  "size": 4160000,
-  "sha256": "1106df289cf10ca39714ba1d604ec275f95325aec1587f887768957a86fa58ae",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.8.exe"
+  "notes": "RGB profiles: save up to 6 lighting setups (every device's effect, colors and speed, plus All-devices and temperature-color choices) and load any of them with one click.",
+  "size": 4164608,
+  "sha256": "889d159d6a41621c9e9a0add4b3c96122e88a2518e79638d5e86a3d7bfbf1d4c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-12.9.exe"
 }

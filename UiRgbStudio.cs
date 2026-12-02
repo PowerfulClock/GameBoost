@@ -212,7 +212,7 @@ namespace GameBoost
         // ---- "All devices" ----
         void AllEditor()
         {
-            if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); }
+            if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); }
             EdCaps("EFFECT", 18);
             var fx = EdFlow();
             foreach (var x in new[] { new[] { "Static", "static" }, new[] { "Breathing", "breathing" }, new[] { "Rainbow", "rainbow" }, new[] { "Off", "off" } })
