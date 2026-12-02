@@ -170,7 +170,14 @@ namespace GameBoost
                 new ToolTip().SetToolTip(name, "Click to name this header, e.g. CPU fan, Front intake, Rear exhaust");
                 {
                     int kk = i; var tag = new Label { Font = Theme.F(8.5f, true), AutoSize = true, BackColor = Theme.Card2, Cursor = Cursors.Hand, Location = new Point(14, 74) };
-                    Action paintTag = () => { bool p = IsPump(kk); tag.Text = p ? "💧 Pump: kept at 70%+ (click if this isn't a pump)" : "Fan  (click if this header runs a liquid-cooler pump)"; tag.ForeColor = p ? Theme.Blue : Theme.Dim; };
+                    Action paintTag = () =>
+                    {
+                        bool p = IsPump(kk); int set = Settings.GetInt("mb" + kk + "pump", 0); float? rpm = kk < mbCh.Count ? mbCh[kk].Rpm : null;
+                        string how = set != 0 ? "set by you" : rpm.HasValue && rpm.Value > 0 ? "detected at " + rpm.Value.ToString("N0") + " RPM" : "nothing spinning on this header";
+                        tag.Text = (p ? "💧 Liquid cooling pump (" + how + "), protected at 70%+" : rpm.HasValue && rpm.Value > 0 || set != 0 ? "Fan (" + how + ")" : "Empty header (" + how + ")") + "   · change";
+                        tag.ForeColor = p ? Theme.Blue : Theme.Dim;
+                    };
+                    new ToolTip().SetToolTip(tag, "GameBoost works this out from the speed: pumps spin 2,200 RPM or faster, fans almost never do. Only click if it got it wrong.");
                     paintTag(); tag.Click += (o, e) => { bool p = IsPump(kk); Settings.Set("mb" + kk + "pump", p ? 2 : 1); if (p) pumpSeen.Remove(kk); paintTag(); FanTick(); };
                     row.Controls.Add(tag);
                 }

@@ -1,8 +1,8 @@
 {
-  "version": "14.1",
+  "version": "14.2",
   "date": "2026-12-02",
-  "notes": "Cooling: liquid cooling support. Pumps on motherboard headers are detected (by their speed, or mark a header yourself) and never slowed below 70% or stopped; USB liquid coolers (Kraken, Corsair H-series/Capellix, Lian Li Galahad, Arctic, ASUS Ryujin/Ryuo, MSI CoreLiquid and others) are recognized.",
-  "size": 4183552,
-  "sha256": "26d8bc11d94e54cb952216c972b6b7054dd4707d5e4a3e81c9d743e12d8bfcbd",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.1.exe"
+  "notes": "Cooling: each header now simply says what GameBoost detected on it (liquid cooling pump, fan, or empty) and how it knows, instead of asking you.",
+  "size": 4184064,
+  "sha256": "afdd1a37bc9d112ecbcffe6a7f9d3eb3aed529f57f2c5107b8c4e6202991d01f",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.2.exe"
 }
