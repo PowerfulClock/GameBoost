@@ -11,17 +11,17 @@ namespace GameBoost
 {
     class ColorSwatch : AnimControl
     {
-        public Color Col = Color.Red; public bool Sel; public bool Plus;
+        public Color Col = Color.Red; public bool Plus;
         public ColorSwatch() { Size = new Size(32, 32); }
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics; g.Clear(Parent != null ? Parent.BackColor : Theme.Card); Theme.Hq(g);
-            float lift = hover * 2; var r = new RectangleF(3, 3 - lift, Width - 7, Height - 7);
+            float lift = hover * 2 - press * 1.5f, shrink = press * 1.5f; var r = new RectangleF(3 + shrink, 3 - lift + shrink, Width - 7 - shrink * 2, Height - 7 - shrink * 2);
             using (var p = Theme.RR(r, 8))
             {
                 if (Plus) { using (var pen = new Pen(Theme.Dim, 1.5f) { DashStyle = DashStyle.Dash }) g.DrawPath(pen, p); using (var f = Theme.F(12f, true)) using (var b = new SolidBrush(Theme.Dim)) g.DrawString("+", f, b, r, new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center }); return; }
                 using (var b = new SolidBrush(Col)) g.FillPath(b, p);
-                using (var pen = new Pen(Sel ? Theme.Fg : Color.FromArgb(70, 255, 255, 255), Sel ? 2.5f : 1f)) g.DrawPath(pen, p);
+                using (var pen = new Pen(Theme.Mix(Color.FromArgb(70, 255, 255, 255), Theme.Fg, sel), 1f + 1.5f * sel)) g.DrawPath(pen, p);
             }
         }
     }
@@ -84,13 +84,15 @@ namespace GameBoost
                 while (!IsDisposed)
                 {
                     var devs = rgbState == 3 && !rgbTempOn && rgbCli != null ? rgbDevs.Where(d => SoftFx.Is(d.Mode)).ToList() : null;
-                    if (devs == null || devs.Count == 0) { Thread.Sleep(500); continue; }
-                    Thread.Sleep(40);
+                    bool fading = rgbState == 3 && rgbCli != null && rgbCli.Fading;
+                    if ((devs == null || devs.Count == 0) && !fading) { Thread.Sleep(rgbState == 3 ? 30 : 500); continue; }
+                    if (devs == null) devs = new List<RgbDevice>();
+                    Thread.Sleep(fading ? 25 : 40);
                     if (rgbFxBusy && (DateTime.Now - rgbJobStart).TotalSeconds > 4) RgbRun(() => { });
                     if (rgbFxBusy || (rgbQ != null && rgbQ.Count > 0)) continue; // your clicks always go first
                     rgbFxBusy = true;
                     double t = rgbFxClock.Elapsed.TotalSeconds;
-                    RgbRun(() => { try { foreach (var d in devs) { var m = d.Mode; if (SoftFx.Is(m) && rgbCli != null) rgbCli.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t)); } } finally { rgbFxBusy = false; } });
+                    RgbRun(() => { try { var io = rgbCli; if (io == null) return; if (io.Fading) io.FadeTick(t); foreach (var d in devs) { var m = d.Mode; if (SoftFx.Is(m) && !io.IsFading(d)) io.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t)); } } finally { rgbFxBusy = false; } });
                 }
             }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.BelowNormal };
             rgbFxThread.Start();
@@ -224,7 +226,7 @@ namespace GameBoost
                 var riv = RgbDetect.FusionProcs.Concat(new[] { "SteelSeriesGG", "iCUE", "Corsair.Service" }).Where(n => System.Diagnostics.Process.GetProcessesByName(n).Length > 0).ToList();
                 if (riv.Count > 0) Log("RGB: other lighting apps running: " + string.Join(", ", riv));
                 Log("RGB All devices #" + seq + " done after " + (int)(t0 - queued).TotalMilliseconds + "ms wait: " + string.Join(", ", res));
-                Ui(() => { RgbBuildDevices(); if (skipped > 0) Notify(skipped + " device" + (skipped == 1 ? " doesn't" : "s don't") + " have that effect and kept their lighting", Theme.Blue); });
+                Ui(() => { RgbBuildChipsDots(); if (rgbModel != null) rgbModel.Invalidate(); if (skipped > 0) Notify(skipped + " device" + (skipped == 1 ? " doesn't" : "s don't") + " have that effect and kept their lighting", Theme.Blue); });
             });
         }
 

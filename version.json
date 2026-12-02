@@ -1,8 +1,8 @@
 {
-  "version": "13.7",
-  "date": "2026-12-01",
-  "notes": "RGB: pattern colors can be changed from All devices. Each pattern has its own Main and Second color (Fire, Ocean, Aurora and Police are now colorable too), remembered per pattern and saved in profiles.",
-  "size": 4173312,
-  "sha256": "6f95983e5557343a8eb42d2184983e94baa973ded5c196724c1c2c7ef645e32e",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.7.exe"
+  "version": "13.8",
+  "date": "2026-12-02",
+  "notes": "Smooth RGB: color and pattern changes now fade smoothly on your PC's lights (about half a second) instead of jumping. Smoother app: panels cross-fade instead of flashing when they rebuild, pages cross-fade as they slide in, selected buttons and colors glide, swatches press in, and the 3D PC model runs at 60 fps while it's on screen.",
+  "size": 4178432,
+  "sha256": "23fda0b1e55bc055c192ca799294a85358a701f09134f841697d5cd851fe42bb",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.8.exe"
 }

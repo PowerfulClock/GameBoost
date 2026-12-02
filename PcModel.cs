@@ -26,7 +26,7 @@ namespace GameBoost
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             BackColor = Theme.Bg; Cursor = Cursors.Hand;
-            timer = new Timer { Interval = 33 }; // ~30 fps, and only while the model is actually on screen
+            timer = new Timer { Interval = 16 }; // ~60 fps, and only while the model is actually on screen
             timer.Tick += (s, e) => { if (!OnScreen()) { Sync(); return; } if (Animating || dragging) Invalidate(); };
         }
         Form hooked;

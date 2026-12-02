@@ -101,9 +101,80 @@ namespace GameBoost
             if (!done) { lock (stuck) stuck.Add(r); stuckMsg = r.Device.Name + " stopped responding, so GameBoost skips it for now (it gets another try on your next change)."; }
         }
         public RgbDevice Refresh(RgbDevice d) { var r = Of(d); return r != null ? r.Device : d; }
+        // ---------- smooth transitions ----------
+        // Changing a color or pattern doesn't jump: for ~0.45 s GameBoost drives the device per LED and blends from what it
+        // was showing to the new look, then hands over to the final mode. Devices without per-LED control just switch.
+        public static bool Smooth = true; public const int FadeMs = 450;
+        class Fade { public uint[] From, Target; public System.Diagnostics.Stopwatch Clock; public int Idx; public RgbMode Mode; public bool Save; }
+        readonly Dictionary<RgbDevice, Fade> fades = new Dictionary<RgbDevice, Fade>();
+        readonly Dictionary<RgbDevice, uint[]> shown = new Dictionary<RgbDevice, uint[]>();
+        public bool Fading { get { return fades.Count > 0; } }
+        public bool IsFading(RgbDevice d) { return fades.ContainsKey(d); }
+        static int DirectIdx(RgbDevice d) { return d.Modes.FindIndex(x => x.Value == 0xFFFF); }
+        static uint[] StaticLook(RgbDevice d, RgbMode m, uint[] leds)
+        {
+            int n = Math.Max(1, d.LedCount); var a = new uint[n];
+            if (m.Name == "Off" || (m.Value == 0 && m.Flags == 0)) return a;
+            if (m.ModeColors && m.ColorMode == 2 && m.Colors.Count > 0) { uint c = m.Colors[0]; if (m.HasBrightness && m.BrMax > m.BrMin) c = Rgb.Scale(c, (int)((m.Brightness - m.BrMin) * 100 / (m.BrMax - m.BrMin))); for (int i = 0; i < n; i++) a[i] = c; return a; }
+            for (int i = 0; i < n; i++) a[i] = leds != null && leds.Length > 0 ? leds[Math.Min(i, leds.Length - 1)] : 0;
+            return a;
+        }
+        static bool Renderable(RgbMode m) { return SoftFx.Is(m) || m.Value == 0xFFFF || m.Name == "Off" || m.Name == "Static" || m.Name == "Direct"; }
+        void Remember(RgbDevice d, uint[] c) { if (c != null && c.Length > 0) shown[d] = (uint[])c.Clone(); }
+        bool StartFade(RgbDevice d, IRgbDriver r, int idx, RgbMode m, bool save)
+        {
+            if (!Smooth || d.LedCount <= 0 || !Renderable(m)) return false;
+            int di = DirectIdx(d); if (di < 0) return false;
+            uint[] from; Fade cur;
+            if (fades.TryGetValue(d, out cur)) from = (uint[])d.Colors.Clone(); // already mid-fade: continue from the colors on screen now
+            else if (!shown.TryGetValue(d, out from)) return false;
+            if (from.Length != d.LedCount) return false;
+            bool wasDirect = cur != null || SoftFx.Is(d.Mode) || (d.Mode != null && d.Mode.Value == 0xFFFF);
+            var target = SoftFx.Is(m) ? null : StaticLook(d, m, d.Colors);
+            if (!wasDirect)
+            {   // put the hardware in per-LED mode showing exactly what it shows now, so the switch itself is invisible
+                d.Colors = (uint[])from.Clone(); d.ActiveMode = di; var dm = d.Modes[di].Clone();
+                Guard(r, () => r.UpdateMode(di, dm, false));
+            }
+            d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
+            fades[d] = new Fade { From = from, Target = target, Clock = System.Diagnostics.Stopwatch.StartNew(), Idx = idx, Mode = m.Clone(), Save = save };
+            return true;
+        }
+        // called ~25x a second from the pattern thread (on the RGB worker)
+        public void FadeTick(double t)
+        {
+            foreach (var kv in fades.ToList())
+            {
+                var d = kv.Key; var f = kv.Value; var r = Of(d); if (r == null) { fades.Remove(d); continue; }
+                double k = Math.Min(1, f.Clock.ElapsedMilliseconds / (double)FadeMs), e = k * k * (3 - 2 * k);
+                var to = f.Target ?? SoftFx.Frame(d.Mode, d.LedCount, t);
+                var frame = new uint[d.LedCount];
+                for (int i = 0; i < frame.Length; i++) frame[i] = Blend(i < f.From.Length ? f.From[i] : 0, i < to.Length ? to[i] : 0, e);
+                int keep = d.ActiveMode, di = DirectIdx(d); d.Colors = frame;
+                d.ActiveMode = di; try { var cs = frame; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; }
+                if (k >= 1)
+                {
+                    fades.Remove(d); Remember(d, to);
+                    if (f.Target != null)
+                    {
+                        if (f.Mode.Value == 0xFFFF) { d.Colors = (uint[])f.Target.Clone(); }
+                        else { var fm = f.Mode.Clone(); int fi = f.Idx; d.Colors = (uint[])f.Target.Clone(); Guard(r, () => r.UpdateMode(fi, fm, f.Save)); }
+                        if (f.Mode.PerLed) d.Colors = (uint[])f.Target.Clone();
+                    }
+                }
+            }
+        }
+        static uint Blend(uint a, uint b, double k)
+        {
+            Func<int, uint> ch = s => (uint)Math.Round(((a >> s) & 0xFF) + ((((b >> s) & 0xFF) - (double)((a >> s) & 0xFF)) * k)) & 0xFF;
+            return ch(0) | ch(8) << 8 | ch(16) << 16;
+        }
+
         public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
         {
             var r = Of(d); if (r == null) return;
+            if (StartFade(d, r, idx, m, save)) return;
+            fades.Remove(d);
             if (SoftFx.Is(m))
             {   // switch the hardware to per-LED control; GameBoost animates the pattern
                 int di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return;
@@ -111,10 +182,13 @@ namespace GameBoost
                 d.Modes[idx] = m.Clone(); d.ActiveMode = idx; return;
             }
             var mc = m.Clone(); Guard(r, () => r.UpdateMode(idx, mc, save)); d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
+            if (Renderable(m) && d.LedCount > 0) Remember(d, StaticLook(d, m, d.Colors)); else shown.Remove(d);
         }
         public void UpdateLeds(RgbDevice d, uint[] colors)
         {
-            var r = Of(d); if (r == null) return; d.Colors = (uint[])colors.Clone();
+            var r = Of(d); if (r == null) return;
+            Fade f; if (fades.TryGetValue(d, out f)) { if (f.Target != null && !SoftFx.Is(d.Mode)) f.Target = StaticLook(d, d.Mode, colors); return; } // the fade draws it
+            d.Colors = (uint[])colors.Clone(); Remember(d, d.Colors);
             if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.ActiveMode = di; try { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; } }
             else { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); }
         }

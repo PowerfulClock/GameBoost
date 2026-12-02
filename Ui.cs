@@ -82,7 +82,9 @@ namespace GameBoost
     // ================= Animated controls =================
     class AnimControl : Control
     {
-        protected float hover, hoverT, press, pressT; bool running;
+        protected float hover, hoverT, press, pressT, sel, selT; bool running;
+        // animated "selected" state: a newly built control starts in place, later changes glide over ~150 ms
+        public bool Sel { get { return selT > .5f; } set { float v = value ? 1 : 0; if (v == selT) return; selT = v; if (!IsHandleCreated || !Visible) sel = v; else Kick(); } }
         public AnimControl()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
@@ -94,10 +96,10 @@ namespace GameBoost
             Anim.Run(() =>
             {
                 if (IsDisposed) { running = false; return false; }
-                hover += (hoverT - hover) * .2f; press += (pressT - press) * .35f;
-                bool more = Math.Abs(hoverT - hover) > .004f || Math.Abs(pressT - press) > .004f;
+                hover += (hoverT - hover) * .2f; press += (pressT - press) * .35f; sel += (selT - sel) * .22f;
+                bool more = Math.Abs(hoverT - hover) > .004f || Math.Abs(pressT - press) > .004f || Math.Abs(selT - sel) > .004f;
                 more |= Tick();
-                if (!more) { hover = hoverT; press = pressT; }
+                if (!more) { hover = hoverT; press = pressT; sel = selT; }
                 Invalidate(); running = more; return more;
             });
         }
@@ -491,11 +493,11 @@ namespace GameBoost
             string[] subs = { "Live system load and one-click Gaming Mode", "Your hardware and where it ranks", "Is your PC performing the way its specs say it should?", "What's safe to overclock on YOUR hardware, and how", "Antivirus status, Defender settings and exclusions", "Everything running right now and what it's using", "Independent switches that stay how you set them", "Temperatures and fan speed control", "Your RAM, live timings, tuning presets and a stability test", "Detect and control the RGB on your RAM, fans, motherboard, GPU and peripherals", "What actually helps FPS, beyond Windows", "A new version of GameBoost is ready" };
             for (int n = 0; n < navs.Count; n++) { navs[n].Selected = n == i; navs[n].Invalidate(); }
             side.MoveTo(navs[i].Top);
-            if (current >= 0) pages[current].Visible = false;
-            current = i; var p = pages[i];
+            var p = pages[i];
+            Xfade.Run(this, p.Parent, () => { if (current >= 0) pages[current].Visible = false; current = i; p.Left = 34 + 50; p.Visible = true; }, 220);
             hTitle.Text = titles[i]; hSub.Text = subs[i];
             Anim.Tween(14, 0, 300, v => { hTitle.Left = 34 + (int)v; hSub.Left = 36 + (int)v; });
-            p.Left = 34 + 50; p.Visible = true; slideRunning = true;
+            slideRunning = true;
             Anim.Tween(50, 0, 340, v => p.Left = 34 + (int)v, () => slideRunning = false);
             if (i == 5) RefreshList();
             if (i == 8) FillMemory();

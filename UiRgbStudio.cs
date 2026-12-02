@@ -11,7 +11,7 @@ namespace GameBoost
     // RgbPill button used for device chips and effect choices
     class RgbPill : AnimControl
     {
-        public bool Sel; public Color Dot = Color.Empty; public Color Tint = Theme.Accent;
+        public Color Dot = Color.Empty; public Color Tint = Theme.Accent;
         public RgbPill(string text) { Text = text; Font = Theme.F(9.5f, true); Height = 34; Fit(); }
         public void Fit() { Width = TextRenderer.MeasureText(Text, Font).Width + 30 + (Dot.IsEmpty ? 0 : 16); }
         protected override void OnPaint(PaintEventArgs e)
@@ -20,12 +20,13 @@ namespace GameBoost
             var r = new RectangleF(1, 1, Width - 3, Height - 3);
             using (var p = Theme.RR(r, (Height - 3) / 2f))
             {
-                using (var b = new SolidBrush(Sel ? Theme.Mix(Theme.Card2, Tint, .22f) : Theme.Mix(Theme.Card2, Color.White, hover * .05f))) g.FillPath(b, p);
-                using (var pen = new Pen(Sel ? Tint : Theme.Mix(Theme.Line, Tint, hover * .5f), Sel ? 1.6f : 1f)) g.DrawPath(pen, p);
+                var idle = Theme.Mix(Theme.Card2, Color.White, hover * .05f * (1 - sel) + press * .04f);
+                using (var b = new SolidBrush(Theme.Mix(idle, Theme.Mix(Theme.Card2, Tint, .22f), sel))) g.FillPath(b, p);
+                using (var pen = new Pen(Theme.Mix(Theme.Mix(Theme.Line, Tint, hover * .5f), Tint, sel), 1f + .6f * sel)) g.DrawPath(pen, p);
             }
             float x = 15;
             if (!Dot.IsEmpty) { using (var b = new SolidBrush(Dot)) g.FillEllipse(b, x - 2, Height / 2f - 6, 11, 11); using (var pen = new Pen(Color.FromArgb(80, 255, 255, 255))) g.DrawEllipse(pen, x - 2, Height / 2f - 6, 11, 11); x += 15; }
-            TextRenderer.DrawText(g, Text, Font, new Rectangle((int)x, 0, Width - (int)x - 8, Height - 1), Sel ? Theme.Fg : Theme.Mix(Theme.Dim, Theme.Fg, .5f + hover * .5f), TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+            TextRenderer.DrawText(g, Text, Font, new Rectangle((int)x, 0, Width - (int)x - 8, Height - 1), Theme.Mix(Theme.Mix(Theme.Dim, Theme.Fg, .5f + hover * .5f), Theme.Fg, sel), TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
     }
 
@@ -168,7 +169,8 @@ namespace GameBoost
         ModernSlider EdSlider(int min, int max, int step, int val, string unit) { var s = new ModernSlider { Min = min, Max = max, Step = step, Unit = unit, Signed = false, Width = EdW, Margin = new Padding(0) }; s.SetInstant(val); rgbEd.Controls.Add(s); return s; }
         ComboBox EdCombo() { var c = new ComboBox { Width = EdW, Font = Theme.F(10f), BackColor = Theme.Card2, Margin = new Padding(0) }; rgbEd.Controls.Add(c); return c; }
 
-        void RgbRefreshEditor()
+        void RgbRefreshEditor() { if (rgbEd == null) return; Xfade.Run(this, rgbSide, RgbRefreshEditorNow); }
+        void RgbRefreshEditorNow()
         {
             if (rgbEd == null) return;
             int scroll = rgbSide.VerticalScroll.Value;
