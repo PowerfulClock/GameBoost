@@ -214,7 +214,7 @@ namespace GameBoost
                 foreach (var d in rgbDevs.ToList())
                 {
                     var dt = DateTime.Now; string c0 = rgbCli != null ? rgbCli.Counts(d) : "";
-                    bool ok = what.StartsWith("fx:") ? RgbFx(d, what.Substring(3), col, br, rgbAllSpeed) : what == "static" ? RgbSolid(d, col, br, true) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
+                    bool ok = what.StartsWith("fx:") ? RgbFx(d, what.Substring(3), AllFxColor(what.Substring(3), 0), br, rgbAllSpeed) : what == "static" ? RgbSolid(d, col, br, true) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
                     if (!ok) skipped++;
                     res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms [" + (d.Mode != null ? d.Mode.Name : "?") + " " + c0 + "→" + (rgbCli != null ? rgbCli.Counts(d) : "") + "]");
                     Ui(() => RgbSaveDevice(d));
@@ -259,13 +259,20 @@ namespace GameBoost
         }
         // A GameBoost lighting pattern on one device. Devices that can't be driven per LED (some graphics cards) get their
         // closest built-in effect instead, so "All devices" always shows something sensible everywhere.
+        // Pattern colors chosen on "All devices", remembered per pattern (default: the pattern's own colors)
+        static uint AllFxColor(string fx, int k)
+        {
+            string v = Settings.Get("rgbAllFx_" + fx + "_" + k, null); if (!string.IsNullOrEmpty(v)) return Rgb.FromHex(v);
+            int i = Array.FindIndex(SoftFx.All, x => x.Name == fx); if (i < 0) return 0xFFFFFF;
+            var m = SoftFx.Mode(i); return k < m.Colors.Count ? m.Colors[k] : 0;
+        }
         bool RgbFx(RgbDevice d, string name, uint col, int br, int speed)
         {
             int idx = d.Modes.FindIndex(x => x.Name == name && SoftFx.Is(x));
             if (idx >= 0)
             {
                 var m = d.Modes[idx].Clone(); SetBright(m, br); if (m.HasSpeed) m.Speed = (uint)(m.SpeedMin + (m.SpeedMax - m.SpeedMin) * speed / 100);
-                if (m.ModeColors && m.Colors.Count > 0) { m.Colors = m.Colors.ToList(); m.Colors[0] = col; }
+                if (m.ModeColors && m.Colors.Count > 0) { m.Colors = m.Colors.ToList(); for (int k = 0; k < m.Colors.Count; k++) m.Colors[k] = AllFxColor(name, k); }
                 rgbCli.UpdateMode(d, idx, m); return true;
             }
             string n = name.ToLowerInvariant();

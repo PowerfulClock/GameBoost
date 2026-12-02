@@ -1,8 +1,8 @@
 {
-  "version": "13.6",
+  "version": "13.7",
   "date": "2026-12-01",
-  "notes": "RGB: All devices now has every lighting pattern (Rainbow Wave, Rainbow Cycle, Color Wave, Comet, Meteor Rain, Theater Chase, Breathing Rainbow, Heartbeat, Twinkle, Fire, Ocean, Aurora, Police, Color Strobe) with a speed slider. Devices that can't run a pattern get their closest built-in effect.",
-  "size": 4171264,
-  "sha256": "435cc814a11ba0dc289b576634836fdc1732b2a142b910ff6cf4c6945ddbb041",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.6.exe"
+  "notes": "RGB: pattern colors can be changed from All devices. Each pattern has its own Main and Second color (Fire, Ocean, Aurora and Police are now colorable too), remembered per pattern and saved in profiles.",
+  "size": 4173312,
+  "sha256": "6f95983e5557343a8eb42d2184983e94baa973ded5c196724c1c2c7ef645e32e",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.7.exe"
 }

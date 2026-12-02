@@ -22,10 +22,10 @@ namespace GameBoost
             new Fx { Name = "Breathing Rainbow", Colors = 0 },
             new Fx { Name = "Heartbeat", Colors = 1, Defaults = new uint[] { 0x0000FF } },
             new Fx { Name = "Twinkle", Colors = 2, Defaults = new uint[] { 0xFFFFFF, 0x401000 } },
-            new Fx { Name = "Fire", Colors = 0 },
-            new Fx { Name = "Ocean", Colors = 0 },
-            new Fx { Name = "Aurora", Colors = 0 },
-            new Fx { Name = "Police", Colors = 0 },
+            new Fx { Name = "Fire", Colors = 2, Defaults = new uint[] { 0xFFAA14, 0x780A00 } },
+            new Fx { Name = "Ocean", Colors = 2, Defaults = new uint[] { 0x00C8FF, 0x001478 } },
+            new Fx { Name = "Aurora", Colors = 2, Defaults = new uint[] { 0x00FF78, 0xAA00FF } },
+            new Fx { Name = "Police", Colors = 2, Defaults = new uint[] { 0xFF0000, 0x0000FF } },
             new Fx { Name = "Color Strobe", Colors = 1, Defaults = new uint[] { 0xFFFFFF } },
         };
 
@@ -65,10 +65,10 @@ namespace GameBoost
                 case 6: c = Dim(Hue(t * sp * 0.08 + pos * 0.15), 0.1 + 0.9 * (0.5 - 0.5 * Math.Cos(t * sp * 2))); break;
                 case 7: { double ph = (t * sp * 0.7) % 1; double b = Math.Exp(-Math.Pow((ph - 0.1) / 0.05, 2)) + 0.7 * Math.Exp(-Math.Pow((ph - 0.28) / 0.06, 2)); c = Dim(c1, 0.06 + 0.94 * Math.Min(1, b)); break; }
                 case 8: { double s = Hash(i * 3.1 + Math.Floor(t * sp * 1.5 + Hash(i) * 10)); double tw = s > 0.82 ? 0.5 - 0.5 * Math.Cos(((t * sp * 1.5 + Hash(i) * 10) % 1) * Math.PI * 2) : 0; c = Mix(c2, c1, tw); break; }
-                case 9: { double f = Noise(i * 0.9 + t * sp * 3) * 0.6 + Noise(i * 2.3 - t * sp * 5) * 0.4; c = Mix(Color.FromArgb(120, 10, 0), Color.FromArgb(255, 170, 20), f * f * 1.3); break; }
-                case 10: c = Mix(Color.FromArgb(0, 20, 120), Color.FromArgb(0, 200, 255), 0.5 + 0.5 * Math.Sin((pos * 3 - t * sp * 0.5) * Math.PI) * Noise(pos * 4 + t * sp * 0.3)); break;
-                case 11: { double a = Noise(pos * 2.5 + t * sp * 0.25); c = a < 0.5 ? Mix(Color.FromArgb(0, 255, 120), Color.FromArgb(0, 120, 255), a * 2) : Mix(Color.FromArgb(0, 120, 255), Color.FromArgb(170, 0, 255), (a - 0.5) * 2); break; }
-                case 12: { bool left = pos < 0.5; double ph = (t * sp * 1.6) % 2; bool flash = Math.Sin(t * sp * 40) > 0; c = (ph < 1) == left ? (flash ? (left ? Color.Red : Color.Blue) : Color.Black) : Color.Black; break; }
+                case 9: { double f = Noise(i * 0.9 + t * sp * 3) * 0.6 + Noise(i * 2.3 - t * sp * 5) * 0.4; c = Mix(c2, c1, Math.Min(1, f * f * 1.3)); break; }
+                case 10: c = Mix(c2, c1, 0.5 + 0.5 * Math.Sin((pos * 3 - t * sp * 0.5) * Math.PI) * Noise(pos * 4 + t * sp * 0.3)); break;
+                case 11: { double a = Noise(pos * 2.5 + t * sp * 0.25); { var mid = Mix(Mix(c1, c2, 0.5), Color.FromArgb(0, 120, 255), 0.35); c = a < 0.5 ? Mix(c1, mid, a * 2) : Mix(mid, c2, (a - 0.5) * 2); } break; }
+                case 12: { bool left = pos < 0.5; double ph = (t * sp * 1.6) % 2; bool flash = Math.Sin(t * sp * 40) > 0; c = (ph < 1) == left ? (flash ? (left ? c1 : c2) : Color.Black) : Color.Black; break; }
                 case 13: c = Math.Sin(t * sp * 18) > 0.6 ? c1 : Color.Black; break;
                 default: c = c1; break;
             }

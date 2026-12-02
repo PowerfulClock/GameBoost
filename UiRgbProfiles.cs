@@ -12,7 +12,7 @@ namespace GameBoost
     partial class MainForm
     {
         const int RgbProfiles = 6;
-        static readonly string[] ProfGlobals = { "rgbLastAll", "rgbAllColor", "rgbAllBright", "rgbAllSpeed", "rgbTemp", "rgbTempSrc" };
+        static readonly string[] ProfGlobals = new[] { "rgbLastAll", "rgbAllColor", "rgbAllBright", "rgbAllSpeed", "rgbTemp", "rgbTempSrc" }.Concat(SoftFx.All.SelectMany(f => new[] { "rgbAllFx_" + f.Name + "_0", "rgbAllFx_" + f.Name + "_1" })).ToArray();
 
         static string ProfName(int i) { return Settings.Get("rgbprof" + i + "_name", null); }
 

@@ -225,8 +225,21 @@ namespace GameBoost
                 p.Click += (o, e) => { RgbAllPreview(k); };
                 fx.Controls.Add(p);
             }
-            EdCaps("COLOR", 12);
-            PaletteRow(rgbAllColor, c => { rgbAllColor = c; Settings.Set("rgbAllColor", Rgb.Hex(c)); RgbAllPreview(rgbLastAll == "rainbow" || rgbLastAll == "off" || (rgbLastAll.StartsWith("fx:") && !FxHasColor(rgbLastAll.Substring(3))) ? "static" : rgbLastAll); });
+            if (rgbLastAll.StartsWith("fx:"))
+            {
+                string fxn = rgbLastAll.Substring(3); var def = SoftFx.All.FirstOrDefault(x => x.Name == fxn); int nc = def != null ? def.Colors : 0;
+                if (nc == 0) { EdCaps("COLOR", 12); EdText("This pattern runs through every color, so there's no color to pick. Choose Static or another pattern to use your own colors.", Theme.Dim, 8.5f, false, 2); }
+                for (int k = 0; k < nc; k++)
+                {
+                    int kk = k; EdCaps(nc == 1 ? "COLOR" : k == 0 ? "MAIN COLOR" : "SECOND COLOR", 12);
+                    PaletteRow(AllFxColor(fxn, k), c => { Settings.Set("rgbAllFx_" + fxn + "_" + kk, Rgb.Hex(c)); if (kk == 0) { rgbAllColor = c; Settings.Set("rgbAllColor", Rgb.Hex(c)); } RgbAllPreview(rgbLastAll); });
+                }
+            }
+            else if (rgbLastAll != "off")
+            {
+                EdCaps("COLOR", 12);
+                PaletteRow(rgbAllColor, c => { rgbAllColor = c; Settings.Set("rgbAllColor", Rgb.Hex(c)); RgbAllPreview(rgbLastAll == "rainbow" ? "static" : rgbLastAll); });
+            }
             if (rgbLastAll.StartsWith("fx:"))
             {
                 EdCaps("SPEED", 14);
@@ -259,7 +272,7 @@ namespace GameBoost
             string prevAll = rgbLastAll; rgbLastAll = k; Settings.Set("rgbLastAll", k);
             if (rgbTempOn && k != "off") { rgbTempOn = false; Settings.Set("rgbTemp", 0); }
             if (rgbState == 3) RgbAll(k); else RgbRefreshEditor();
-            if (rgbState == 3 && (k.StartsWith("fx:") != (prevAll ?? "").StartsWith("fx:"))) RgbRefreshEditor(); // show / hide the speed slider
+            if (k != prevAll) RgbRefreshEditor(); // the color rows and speed slider depend on the effect
             rgbModel.Invalidate(); RgbBuildChipsDots();
         }
 
