@@ -1,8 +1,8 @@
 {
-  "version": "14.3",
+  "version": "14.4",
   "date": "2026-12-02",
-  "notes": "Fix: mouse DPI buttons work again. Corsair mice only accept lighting in a mode where the mouse gives its DPI buttons to software, so GameBoost now leaves the mouse in its normal mode unless you turn on 'Control mouse lighting'.",
+  "notes": "Fix: Corsair mouse DPI buttons. GameBoost now hands the mouse's button handling back to the mouse too, not just its lighting.",
   "size": 4185600,
-  "sha256": "6605e8e3c06fcab15666d7b83fdbdff13c938458a9a390100357823b127fc469",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.3.exe"
+  "sha256": "762b9f8a425558fb54c85e63f2d39b87b8ac27390569b07cbe6a460f0ee641c7",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.4.exe"
 }

@@ -107,7 +107,11 @@ namespace GameBoost
             for (int i = 0; i < c.Length; i++) { b[i * 4 + 5] = (byte)i; b[i * 4 + 6] = R(c[i]); b[i * 4 + 7] = G(c[i]); b[i * 4 + 8] = B(c[i]); }
             hid.Write(b);
         }
-        public override void Release() { var b = new byte[65]; b[1] = 0x07; b[2] = 0x05; b[3] = 0x01; b[5] = 0x01; hid.Write(b); }
+        public override void Release()
+        {   // hand both the buttons (special functions, incl. DPI) and the lighting back to the mouse itself
+            var a = new byte[65]; a[1] = 0x07; a[2] = 0x04; a[3] = 0x01; hid.Write(a); System.Threading.Thread.Sleep(20);
+            var b = new byte[65]; b[1] = 0x07; b[2] = 0x05; b[3] = 0x01; b[5] = 0x01; hid.Write(b);
+        }
     }
 
     // Corsair mice, newer protocol (Katar Pro, M55, M65 Ultra, M75, Harpoon / Ironclaw Wireless, Dark Core, Scimitar Elite)
