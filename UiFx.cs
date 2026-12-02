@@ -31,8 +31,8 @@ namespace GameBoost
                     {
                         bmp = new Bitmap(r.Width, r.Height);
                         using (var g = Graphics.FromImage(bmp)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);
-                        s = new Shot { Bounds = r, BackgroundImage = bmp, Opacity = 1 };
-                        s.Show(owner); s.Bounds = r;
+                        s = new Shot { Bounds = r, BackgroundImage = bmp, BackColor = Theme.Bg, Opacity = 0 };
+                        s.Show(owner); s.Bounds = r; s.Refresh(); s.Opacity = 1; // painted before it becomes visible: no white flash
                     }
                 }
                 catch { if (s != null) s.Dispose(); s = null; }

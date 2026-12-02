@@ -1,8 +1,8 @@
 {
-  "version": "13.8",
+  "version": "13.9",
   "date": "2026-12-02",
-  "notes": "Smooth RGB: color and pattern changes now fade smoothly on your PC's lights (about half a second) instead of jumping. Smoother app: panels cross-fade instead of flashing when they rebuild, pages cross-fade as they slide in, selected buttons and colors glide, swatches press in, and the 3D PC model runs at 60 fps while it's on screen.",
+  "notes": "Fix: no white flash when switching pages or changing RGB settings.",
   "size": 4178432,
-  "sha256": "23fda0b1e55bc055c192ca799294a85358a701f09134f841697d5cd851fe42bb",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.8.exe"
+  "sha256": "b34c49b9e07956cc74ef22dd10d6c1584b2572d513477b3e69e95fa5d3407fcb",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.9.exe"
 }

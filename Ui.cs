@@ -494,7 +494,7 @@ namespace GameBoost
             for (int n = 0; n < navs.Count; n++) { navs[n].Selected = n == i; navs[n].Invalidate(); }
             side.MoveTo(navs[i].Top);
             var p = pages[i];
-            Xfade.Run(this, p.Parent, () => { if (current >= 0) pages[current].Visible = false; current = i; p.Left = 34 + 50; p.Visible = true; }, 220);
+            if (current >= 0) pages[current].Visible = false; current = i; p.Left = 34 + 50; p.Visible = true;
             hTitle.Text = titles[i]; hSub.Text = subs[i];
             Anim.Tween(14, 0, 300, v => { hTitle.Left = 34 + (int)v; hSub.Left = 36 + (int)v; });
             slideRunning = true;
