@@ -1,8 +1,8 @@
 {
-  "version": "13.0",
+  "version": "13.1",
   "date": "2026-12-01",
-  "notes": "RGB fix: one device that stops answering (often a mouse or keyboard receiver) no longer freezes the All devices color changes; it's skipped and named so everything else keeps changing.",
-  "size": 4166144,
-  "sha256": "ff5336495c60ebdceefe313ec1a97f2ffcf1e56c8f31640d46c43e2d589997a1",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.0.exe"
+  "notes": "RGB: the log now records every All devices change and how each device responded, to track down colors only changing once.",
+  "size": 4166656,
+  "sha256": "38d2b8af6cdf488c780af857ac6cd0841e2ead129ea96621e68b4d12a129bfc4",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.1.exe"
 }

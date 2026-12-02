@@ -28,7 +28,7 @@ namespace GameBoost
 
     partial class MainForm
     {
-                bool rgbGpuTold, rgbBoxOpen; RgbIo rgbCli; List<RgbDevice> rgbDevs = new List<RgbDevice>();
+                int rgbAllSeq; bool rgbGpuTold, rgbBoxOpen; RgbIo rgbCli; List<RgbDevice> rgbDevs = new List<RgbDevice>();
         BlockingCollection<Action> rgbQ; Thread rgbThread; volatile int rgbState; // 0 off, 1 installing, 2 starting, 3 connected, 4 failed
         System.Windows.Forms.Timer rgbTimer; bool rgbScanned; uint rgbAllColor = 0xFF0050 /* blue-ish placeholder, replaced below */; int rgbAllBright = 100; string rgbLastAll = "";
         bool rgbTempOn; int rgbTempSrc; uint rgbTempLast = 0xFFFFFFFF; HashSet<uint> rgbTempReady = new HashSet<uint>();
@@ -205,15 +205,20 @@ namespace GameBoost
         {
             if (rgbState != 3) return;
             rgbLastAll = what; uint col = rgbAllColor; int br = rgbAllBright; if (rgbTempOn && what != "off") { rgbTempOn = false; Settings.Set("rgbTemp", 0); Notify("Temperature colors turned off so your choice shows", Theme.Blue); RgbBuildAllCard(); }
+            int seq = ++rgbAllSeq; var queued = DateTime.Now;
+            Log("RGB All devices: " + what + " " + Rgb.Hex(col) + " requested (#" + seq + ", " + (rgbQ == null ? 0 : rgbQ.Count) + " job(s) waiting" + (rgbFxBusy ? ", pattern frame running" : "") + ")");
             RgbRun(() =>
             {
-                int skipped = 0;
+                int skipped = 0; var res = new List<string>(); var t0 = DateTime.Now;
                 foreach (var d in rgbDevs.ToList())
                 {
+                    var dt = DateTime.Now;
                     bool ok = what == "static" ? RgbSolid(d, col, br, false) : what == "off" ? RgbOff(d) : what == "breathing" ? RgbEffect(d, col, br, "Breathing", "Breath", "Pulse", "Pulsing") : RgbEffect(d, col, br, "Rainbow Wave", "Spectrum Cycle", "Rainbow", "Color Cycle", "Colour Cycle", "Spectrum", "Cycle", "Wave");
                     if (!ok) skipped++;
+                    res.Add(d.Name + (ok ? "" : " (skipped)") + " " + (int)(DateTime.Now - dt).TotalMilliseconds + "ms");
                     Ui(() => RgbSaveDevice(d));
                 }
+                Log("RGB All devices #" + seq + " done after " + (int)(t0 - queued).TotalMilliseconds + "ms wait: " + string.Join(", ", res));
                 Ui(() => { RgbBuildDevices(); if (skipped > 0) Notify(skipped + " device" + (skipped == 1 ? " doesn't" : "s don't") + " have that effect and kept their lighting", Theme.Blue); });
             });
         }
