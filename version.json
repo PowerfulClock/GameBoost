@@ -1,8 +1,8 @@
 {
-  "version": "14.2",
+  "version": "14.3",
   "date": "2026-12-02",
-  "notes": "Cooling: each header now simply says what GameBoost detected on it (liquid cooling pump, fan, or empty) and how it knows, instead of asking you.",
-  "size": 4184064,
-  "sha256": "afdd1a37bc9d112ecbcffe6a7f9d3eb3aed529f57f2c5107b8c4e6202991d01f",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.2.exe"
+  "notes": "Fix: mouse DPI buttons work again. Corsair mice only accept lighting in a mode where the mouse gives its DPI buttons to software, so GameBoost now leaves the mouse in its normal mode unless you turn on 'Control mouse lighting'.",
+  "size": 4185600,
+  "sha256": "6605e8e3c06fcab15666d7b83fdbdff13c938458a9a390100357823b127fc469",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.3.exe"
 }

@@ -214,7 +214,7 @@ namespace GameBoost
         // ---- "All devices" ----
         void AllEditor()
         {
-            if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); }
+            if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); MouseSection(); }
             EdCaps("EFFECT", 18);
             var fx = EdFlow();
             var fxList = new List<string[]> { new[] { "Static", "static" }, new[] { "Breathing", "breathing" } };
@@ -269,6 +269,16 @@ namespace GameBoost
             };
         }
         static bool FxHasColor(string name) { var f = SoftFx.All.FirstOrDefault(x => x.Name == name); return f != null && f.Colors > 0; }
+        void MouseSection()
+        {
+            bool on = Settings.GetInt("rgbMouseCtl", 0) == 1;
+            if (!on && Periph.MouseSkipped == null) return;
+            EdCaps("MOUSE", 18);
+            EdText(on ? "GameBoost is controlling your mouse lighting. While it does, the mouse's DPI buttons don't work (Corsair mice hand them to software in this mode)." : Periph.MouseSkipped + " was found. Its lighting is left alone so the DPI buttons keep working.", Theme.Dim, 8.5f, false, 2);
+            var b = new RgbPill(on ? "Stop controlling mouse lighting (DPI buttons work again)" : "Control mouse lighting (DPI buttons stop working)") { Margin = new Padding(0, 6, 0, 0) };
+            b.Click += (o, e) => { Settings.Set("rgbMouseCtl", on ? 0 : 1); RgbConnect(true, false, true); };
+            rgbEd.Controls.Add(b);
+        }
         void RgbAllPreview(string k)
         {
             string prevAll = rgbLastAll; rgbLastAll = k; Settings.Set("rgbLastAll", k);

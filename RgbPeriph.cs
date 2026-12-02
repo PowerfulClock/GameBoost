@@ -55,8 +55,10 @@ namespace GameBoost
         static readonly Dictionary<ushort, string> ApexPerKey = new Dictionary<ushort, string> {
             { 0x161C, "Apex 5" }, { 0x1612, "Apex 7" }, { 0x1618, "Apex 7 TKL" }, { 0x1610, "Apex Pro" }, { 0x1614, "Apex Pro TKL" } };
 
+        public static string MouseSkipped;
         public static List<IRgbDriver> FindAll(StringBuilder log)
         {
+            MouseSkipped = null;
             var list = new List<IRgbDriver>();
             var hids = Hid.Enumerate((v, p) => v == 0x1B1C || v == 0x1038);
             var used = new HashSet<Hid>();
@@ -71,6 +73,15 @@ namespace GameBoost
                     else if (pid == 0x161A && (h = pick(x => x.Vid == 0x1038 && x.Pid == pid && x.Interface == 3 && x.OutputLen > 0)) != null) p = new ApexZones(h, "SteelSeries Apex 3", 10);
                     else if (pid == 0x1622 && (h = pick(x => x.Vid == 0x1038 && x.Pid == pid && x.UsagePage == 0xFFC0 && x.OutputLen > 0)) != null) p = new ApexZones(h, "SteelSeries Apex 3 TKL", 8);
                     else if (ApexPerKey.TryGetValue(pid, out n) && (h = pick(x => x.Vid == 0x1038 && x.Pid == pid && x.Interface == 1 && x.FeatureLen >= 500)) != null) p = new ApexPerKeyKb(h, "SteelSeries " + n);
+                    // Corsair mice only take lighting in "software mode", and in that mode the mouse hands its DPI buttons to
+                    // software (iCUE) instead of handling them itself. So mouse lighting is opt-in; when off, the mouse is put
+                    // back in its normal mode so the DPI buttons work.
+                    if (p != null && p.Device.Type == 6 && Settings.GetInt("rgbMouseCtl", 0) != 1)
+                    {
+                        try { p.Release(); } catch { }
+                        log.AppendLine("• " + p.Device.Name + ": lighting control is off so its DPI buttons keep working (turn on \"Control mouse lighting\" to change it)");
+                        MouseSkipped = p.Device.Name; p.HidDev.Dispose(); p = null;
+                    }
                     if (p != null) { p.Start(); list.Add(p); log.AppendLine("• " + p.Device.Name + " found"); }
                 }
                 catch (Exception ex) { log.AppendLine("• USB device " + pid.ToString("X4") + " failed: " + ex.Message); }
