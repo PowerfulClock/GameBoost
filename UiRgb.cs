@@ -246,6 +246,7 @@ namespace GameBoost
             if (idx < 0) return false;
             var m = d.Modes[idx].Clone(); SetBright(m, br); uint c = m.HasBrightness ? col : Rgb.Scale(col, br);
             if (m.ModeColors && m.ColMax > 0 && !(m.PerLed && direct)) FillModeColors(m, c); else if (m.PerLed) m.ColorMode = 1;
+            if (m.PerLed && d.LedCount > 0) d.Colors = Enumerable.Repeat(c, d.LedCount).ToArray(); // the mode switch already sends the new colors, never the old ones
             rgbCli.UpdateMode(d, idx, m);
             if (m.PerLed && d.LedCount > 0) rgbCli.UpdateLeds(d, Enumerable.Repeat(c, d.LedCount).ToArray());
             return true;

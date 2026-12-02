@@ -1,8 +1,8 @@
 {
-  "version": "13.4",
+  "version": "13.5",
   "date": "2026-12-01",
-  "notes": "RGB diagnostics: the log shows, for every device, which mode was used and whether its chip accepted the commands, for both All devices and single-device changes.",
-  "size": 4168704,
-  "sha256": "8dc748797ca8a8bb80aca6812c0599fe5d1b96e9871a9ecc933c163d84645071",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.4.exe"
+  "notes": "RGB fix: All devices now changes the motherboard, fans and CPU cooler too. The Gigabyte lighting chip drops commands sent right after an apply; GameBoost now gives it time between groups, and never sends the old color first.",
+  "size": 4169216,
+  "sha256": "27e16e6950494e4ed7c0db03f626bec54140764818521ec967ac74a85c51f084",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-13.5.exe"
 }

@@ -253,6 +253,17 @@ namespace GameBoost
     class Fusion2Usb : IRgbDriver
     {
         public Hid HidDev { get { return hid; } }
+        // The IT5702 / IT8297 is busy for a moment after an apply (0x28): packets sent right then are acknowledged by Windows
+        // but dropped by the chip. Single changes never hit this; "All devices" did (several groups back to back), so the
+        // lights kept their old colors. Every packet now waits until the chip has had time to finish the last apply.
+        readonly System.Diagnostics.Stopwatch sinceApply = System.Diagnostics.Stopwatch.StartNew(); bool applyPending;
+        bool Send(byte[] b)
+        {
+            if (applyPending) { long w = 60 - sinceApply.ElapsedMilliseconds; if (w > 0) Thread.Sleep((int)w); applyPending = false; }
+            bool ok = hid.SetFeature(b);
+            if (b.Length > 1 && b[1] == 0x28) { applyPending = true; sinceApply.Restart(); }
+            return ok;
+        }
         const byte RID = 0xCC;
         readonly Hid hid; readonly ushort pid; byte deviceNum, cmdFlags, stripDetect; uint calStrip0, calStrip1, calStrip2, calStrip3, calMain, effMask; int effectDisabled = -1;
         readonly int[] argbCount = new int[6]; public RgbDevice Device { get; private set; }
@@ -291,7 +302,7 @@ namespace GameBoost
             BuildDevice();
         }
 
-        bool Cc(byte a, byte b = 0, byte c = 0) { var buf = new byte[64]; buf[0] = RID; buf[1] = a; buf[2] = b; buf[3] = c; return hid.SetFeature(buf); }
+        bool Cc(byte a, byte b = 0, byte c = 0) { var buf = new byte[64]; buf[0] = RID; buf[1] = a; buf[2] = b; buf[3] = c; return Send(buf); }
 
         bool ReadInfo()
         {
@@ -405,7 +416,7 @@ namespace GameBoost
         {
             var c = new int[6]; foreach (var z in zones.Where(x => x.Argb)) { int slot = z.Idx - 5; if (slot >= 0 && slot < 6) c[slot] = CountEnum(z.Count); }
             var b = new byte[64]; b[0] = RID; b[1] = 0x34; b[2] = (byte)((c[1] << 4) | c[0]); b[3] = (byte)((c[3] << 4) | c[2]); b[4] = (byte)((c[5] << 4) | c[4]);
-            hid.SetFeature(b);
+            Send(b);
         }
 
         static int Bit(int hdr) { return hdr == 6 ? 0x02 : hdr == 7 ? 0x08 : hdr == 8 ? 0x10 : hdr == 9 ? 0x20 : hdr == 10 ? 0x40 : 0x01; }
@@ -439,9 +450,9 @@ namespace GameBoost
             }
             BitConverter.GetBytes(p0).CopyTo(b, 22); BitConverter.GetBytes(p1).CopyTo(b, 24); BitConverter.GetBytes(p2).CopyTo(b, 26); BitConverter.GetBytes(p3).CopyTo(b, 28);
             b[30] = a0; b[31] = a1; b[32] = a2;
-            hid.SetFeature(b);
+            Send(b);
         }
-        void Apply() { if (zoneMask == 0) return; /* an apply with no zones selected blanks the lights */ var b = new byte[64]; b[0] = RID; b[1] = 0x28; BitConverter.GetBytes(zoneMask).CopyTo(b, 2); zoneMask = 0; hid.SetFeature(b); }
+        void Apply() { if (zoneMask == 0) return; /* an apply with no zones selected blanks the lights */ var b = new byte[64]; b[0] = RID; b[1] = 0x28; BitConverter.GetBytes(zoneMask).CopyTo(b, 2); zoneMask = 0; Send(b); }
         void ApplyFast() { Cc(0x28, 0xFF, (byte)(pid == 0x5711 ? 0x07 : 0x00)); }
 
         void StripColors(int hdr, uint[] colors, int start, int count)
@@ -460,7 +471,7 @@ namespace GameBoost
                     uint c = colors[start + k + i]; int off = 5 + i * 3;
                     b[off + bo_r] = (byte)(c & 0xFF); b[off + bo_g] = (byte)((c >> 8) & 0xFF); b[off + bo_b] = (byte)((c >> 16) & 0xFF);
                 }
-                hid.SetFeature(b); sent += n * 3; k += n;
+                Send(b); sent += n * 3; k += n;
             }
         }
 
