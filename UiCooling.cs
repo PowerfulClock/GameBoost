@@ -149,6 +149,7 @@ namespace GameBoost
         {
             var c = new StackCard { Glow = Theme.Pink, Margin = new Padding(0, 0, 0, 12) }; mbCard = c;
             c.AddRow(Wrap("CPU & case fans", 12.5f, Theme.Fg, true), 0);
+            { var lq = LiquidCooler(); if (lq != null) c.AddRow(Wrap("💧 Liquid cooler detected: " + lq + ". Its pump is protected: any header running a pump stays at 70% or more and never stops.", 9.5f, Theme.Blue), 0); }
             if (!MbFan.Init())
             {
                 c.AddRow(Wrap(CpuTemp.Enabled && CpuTemp.Installed ? "Fan control isn't available: " + MbFan.Error + ". Set fan curves in your BIOS instead (Q-Fan / Smart Fan)." : "Uses the same PawnIO driver as Accurate CPU temperature. Turn that on above and your motherboard's fans appear here.", 9.5f, Theme.Dim), 8);
@@ -167,6 +168,12 @@ namespace GameBoost
                 string saved = Settings.Get("mb" + i + "name", "");
                 var name = new Label { Text = (saved.Length > 0 ? saved + "  (" + mbCh[i].Name + ")" : mbCh[i].Name + (i == 0 ? "  · usually the CPU fan" : "")) + "   ✎", Font = Theme.F(10.5f, true), ForeColor = Theme.Fg, AutoSize = true, Location = new Point(14, 10), BackColor = Theme.Card2, Cursor = Cursors.Hand };
                 new ToolTip().SetToolTip(name, "Click to name this header, e.g. CPU fan, Front intake, Rear exhaust");
+                {
+                    int kk = i; var tag = new Label { Font = Theme.F(8.5f, true), AutoSize = true, BackColor = Theme.Card2, Cursor = Cursors.Hand, Location = new Point(14, 74) };
+                    Action paintTag = () => { bool p = IsPump(kk); tag.Text = p ? "💧 Pump: kept at 70%+ (click if this isn't a pump)" : "Fan  (click if this header runs a liquid-cooler pump)"; tag.ForeColor = p ? Theme.Blue : Theme.Dim; };
+                    paintTag(); tag.Click += (o, e) => { bool p = IsPump(kk); Settings.Set("mb" + kk + "pump", p ? 2 : 1); if (p) pumpSeen.Remove(kk); paintTag(); FanTick(); };
+                    row.Controls.Add(tag);
+                }
                 name.Click += (o, e) =>
                 {
                     var tb = new TextBox { Text = Settings.Get("mb" + k + "name", ""), Font = Theme.F(10f), BackColor = Theme.Card, ForeColor = Theme.Fg, BorderStyle = BorderStyle.FixedSingle, Width = 220, Location = name.Location };
@@ -224,7 +231,35 @@ namespace GameBoost
             return "Tuned for your CPU (" + (ThermalLimits.CpuName.Length > 0 ? ThermalLimits.CpuName : "CPU") + ", limit " + ThermalLimits.CpuLimit + " °C: " + ThermalLimits.CpuSource + "): CPU-following fans hit 100% at " + ThermalLimits.FullAt(1, false) + " / " + ThermalLimits.FullAt(2, false) + " / " + ThermalLimits.FullAt(3, false) + " °C (Quiet / Balanced / Performance); every fan goes to 100% at " + ThermalLimits.Emergency(false) + " °C CPU or " + ThermalLimits.Emergency(true) + " °C GPU.";
         }
 
+        // Liquid cooling: a pump on a motherboard header must never be slowed like a fan (it's what moves heat off the CPU).
+        // Detected from its speed (pumps spin 2,200-4,800 RPM; fans rarely pass 2,000) or set by you on the header.
+        readonly HashSet<int> pumpSeen = new HashSet<int>();
+        bool IsPump(int i)
+        {
+            int set = Settings.GetInt("mb" + i + "pump", 0); if (set == 1) return true; if (set == 2) return false;
+            if (pumpSeen.Contains(i)) return true;
+            if (i < mbCh.Count && mbCh[i].Rpm.HasValue && mbCh[i].Rpm.Value >= 2200 && mbCh[i].Rpm.Value < 6000) { pumpSeen.Add(i); Log((Settings.Get("mb" + i + "name", "") is string sn && sn.Length > 0 ? sn : mbCh[i].Name) + " spins at " + mbCh[i].Rpm.Value.ToString("0") + " RPM: treating it as a liquid-cooling pump (kept at 70%+, never stopped)."); return true; }
+            return false;
+        }
+        static string liquidName; static bool liquidChecked;
+        static string LiquidCooler()
+        {
+            if (liquidChecked) return liquidName; liquidChecked = true;
+            try
+            {
+                var rx = new System.Text.RegularExpressions.Regex(@"kraken|aio|liquid|h1[0-5]0i|h60i|capellix|hydro|galahad|frozen|castle|pg\d|elite lcd|ryujin|ryuo|coreliquid|lc240|lc360|waterforce|aorus liquid|ls[0-9]{3}|asetek|hydroshift|icue link h|titan", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                var f = RgbDetect.Scan().FirstOrDefault(x => rx.IsMatch(x.Name)); if (f != null) liquidName = f.Name;
+            }
+            catch { }
+            return liquidName;
+        }
         int MbLevel(int i, double cpuT, double gpuT, int cpuLim, int gpuLim)
+        {
+            int lv = MbLevelRaw(i, cpuT, gpuT, cpuLim, gpuLim);
+            if (lv >= 0 && IsPump(i)) lv = Math.Max(70, lv);
+            return lv;
+        }
+        int MbLevelRaw(int i, double cpuT, double gpuT, int cpuLim, int gpuLim)
         {
             int m = mbMode[i]; if (m == 0) return -1;
             if ((!double.IsNaN(cpuT) && cpuT >= ThermalLimits.Emergency(false)) || (!double.IsNaN(gpuT) && gpuT >= ThermalLimits.Emergency(true)) || DateTime.Now < thermalUntil) return 100;
