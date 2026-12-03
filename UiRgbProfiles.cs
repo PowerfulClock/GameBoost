@@ -25,6 +25,10 @@ namespace GameBoost
             if (name.Length > 24) name = name.Substring(0, 24);
             var sb = new StringBuilder();
             foreach (var d in rgbDevs.ToList()) { RgbSaveDevice(d); string v = Settings.Get(KeyOf(d), null); if (v != null) sb.Append(KeyOf(d)).Append('\t').Append(v).Append('\n'); }
+            // write every "All devices" choice explicitly (from what's on screen now), so loading always restores the selection too
+            Settings.Set("rgbLastAll", rgbLastAll); Settings.Set("rgbAllSpeed", rgbAllSpeed); Settings.Set("rgbAllBright", rgbAllBright); Settings.Set("rgbAllColor", Rgb.Hex(rgbAllColor));
+            Settings.Set("rgbTemp", rgbTempOn ? 1 : 0); Settings.Set("rgbTempSrc", rgbTempSrc);
+            foreach (var f in SoftFx.All) for (int c = 0; c < f.Colors; c++) Settings.Set("rgbAllFx_" + f.Name + "_" + c, Rgb.Hex(AllFxColor(f.Name, c)));
             foreach (var k in ProfGlobals) { string v = Settings.Get(k, null); if (v != null) sb.Append(k).Append('\t').Append(v).Append('\n'); }
             Settings.Set("rgbprof" + i, Convert.ToBase64String(Encoding.UTF8.GetBytes(sb.ToString())));
             Settings.Set("rgbprof" + i + "_name", name.Replace("\r", "").Replace("\n", ""));
@@ -41,6 +45,11 @@ namespace GameBoost
             try { kv = Encoding.UTF8.GetString(Convert.FromBase64String(data)).Split('\n').Where(l => l.Contains('\t')).ToDictionary(l => l.Substring(0, l.IndexOf('\t')), l => l.Substring(l.IndexOf('\t') + 1)); }
             catch { Notify("That profile couldn't be read.", Theme.Warn); return; }
             foreach (var p in kv) Settings.Set(p.Key, p.Value);
+            if (!kv.ContainsKey("rgbLastAll"))
+            {   // older profile: work out the shared effect from the devices' saved modes
+                var names = rgbDevs.Select(d => { var v = Settings.Get(KeyOf(d), ""); int a = v.IndexOf('|'); return a > 0 ? v.Substring(0, a) : ""; }).Where(x => x.Length > 0).Distinct().ToList();
+                if (names.Count == 1) Settings.Set("rgbLastAll", SoftFx.All.Any(x => x.Name == names[0]) ? "fx:" + names[0] : names[0] == "Off" ? "off" : names[0] == "Breathing" ? "breathing" : "static");
+            }
             rgbAllColor = Rgb.FromHex(Settings.Get("rgbAllColor", "0050FF")); rgbAllBright = Math.Max(5, Math.Min(100, Settings.GetInt("rgbAllBright", 100)));
             rgbTempOn = Settings.GetInt("rgbTemp", 0) == 1; rgbTempSrc = Settings.GetInt("rgbTempSrc", 0) == 1 ? 1 : 0; rgbLastAll = Settings.Get("rgbLastAll", "static");
             rgbTempLast = 0xFFFFFFFF; rgbTempReady.Clear(); rgbAllSpeed = Math.Max(0, Math.Min(100, Settings.GetInt("rgbAllSpeed", 50)));

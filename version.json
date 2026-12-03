@@ -1,8 +1,8 @@
 {
-  "version": "14.5",
+  "version": "14.6",
   "date": "2026-12-03",
-  "notes": "Fix: long ARGB chains (fans plus a case strip on one header) now light all the way to the end. Headers whose length can't be read are set up for 120 LEDs instead of 32.",
-  "size": 4185600,
-  "sha256": "a0aff971dea1790e2269f1bc6971f1828755c57a695bef3ce0f7186dc08aa3a0",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.5.exe"
+  "notes": "Fix: loading an RGB profile now also selects its effect, colors, speed and brightness in the controls, so adjusting anything afterwards keeps the profile instead of jumping back.",
+  "size": 4186112,
+  "sha256": "94e201a86483d029fe04abddfcb6797a8ab324b7f37597bb6239979e3c412764",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.6.exe"
 }
