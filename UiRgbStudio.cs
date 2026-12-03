@@ -218,8 +218,10 @@ namespace GameBoost
         {
             var ds = rgbDevs.Where(d => d.Mode != null && d.Modes.Any(SoftFx.Is)).ToList(); if (ds.Count == 0) return;
             Func<RgbDevice, string> key = d => { var m = d.Mode; return SoftFx.Is(m) ? "fx:" + m.Name : m.Name == "Off" ? "off" : m.Name == "Breathing" ? "breathing" : m.Name == "Static" || m.Value == 0xFFFF || m.Name == "Direct" ? "static" : null; };
-            var keys = ds.Select(key).Distinct().ToList(); if (keys.Count != 1 || keys[0] == null) return;
-            string k = keys[0]; var m0 = ds[0].Mode;
+            // the effect most devices run (a device that couldn't take it, e.g. added after the profile was saved, doesn't block it)
+            var top = ds.GroupBy(key).Where(g => g.Key != null).OrderByDescending(g => g.Count()).FirstOrDefault();
+            if (top == null || top.Count() * 2 < ds.Count) return;
+            string k = top.Key; var m0 = top.First().Mode; ds = top.ToList();
             if (k != rgbLastAll) { rgbLastAll = k; Settings.Set("rgbLastAll", k); }
             if (k.StartsWith("fx:"))
             {
@@ -234,6 +236,27 @@ namespace GameBoost
             }
             if (m0.HasBrightness && m0.BrMax > m0.BrMin) rgbAllBright = Math.Max(5, (int)Math.Round((m0.Brightness - (double)m0.BrMin) * 100 / (m0.BrMax - m0.BrMin)));
             Settings.Set("rgbAllColor", Rgb.Hex(rgbAllColor)); Settings.Set("rgbAllBright", rgbAllBright);
+        }
+        // Brightness / speed on "All devices" adjust what each device is running now; they never re-apply an older effect
+        void RgbAdjustAll(int brightPct, int speedPct)
+        {
+            RgbRun(() =>
+            {
+                foreach (var d in rgbDevs.ToList())
+                {
+                    try
+                    {
+                        var cur = d.Mode; if (cur == null || cur.Name == "Off") continue; int idx = d.ActiveMode; var m = cur.Clone(); bool ch = false;
+                        if (speedPct >= 0 && m.HasSpeed && m.SpeedMax != m.SpeedMin) { m.Speed = (uint)(m.SpeedMin + (m.SpeedMax - m.SpeedMin) * speedPct / 100.0); ch = true; }
+                        if (brightPct >= 0 && m.HasBrightness && m.BrMax != m.BrMin) { m.Brightness = (uint)(m.BrMin + (m.BrMax - m.BrMin) * brightPct / 100.0); ch = true; }
+                        else if (brightPct >= 0 && rgbLastAll == "static" && (m.Value == 0xFFFF || m.Name == "Static")) { RgbSolid(d, rgbAllColor, brightPct, true); Ui(() => RgbSaveDevice(d)); continue; }
+                        if (!ch) continue;
+                        rgbCli.UpdateMode(d, idx, m); Ui(() => RgbSaveDevice(d));
+                    }
+                    catch { }
+                }
+                Ui(() => { RgbBuildChipsDots(); if (rgbModel != null) rgbModel.Invalidate(); });
+            });
         }
         void AllEditor()
         {
@@ -270,11 +293,11 @@ namespace GameBoost
             {
                 EdCaps("SPEED", 14);
                 var sp = EdSlider(0, 100, 5, rgbAllSpeed, "%");
-                sp.ValueChanged += (o, e) => { rgbAllSpeed = sp.Value; Settings.Set("rgbAllSpeed", rgbAllSpeed); Debounce("allsp", 250, () => { if (rgbState == 3 && rgbLastAll.StartsWith("fx:")) RgbAll(rgbLastAll); }); };
+                sp.ValueChanged += (o, e) => { rgbAllSpeed = sp.Value; Settings.Set("rgbAllSpeed", rgbAllSpeed); Debounce("allsp", 250, () => { if (rgbState == 3) RgbAdjustAll(-1, rgbAllSpeed); }); };
             }
             EdCaps("BRIGHTNESS", 14);
             var br = EdSlider(5, 100, 5, rgbAllBright, "%");
-            br.ValueChanged += (o, e) => { rgbAllBright = br.Value; Settings.Set("rgbAllBright", rgbAllBright); rgbModel.Invalidate(); Debounce("allbr", 250, () => { if (rgbState == 3 && rgbLastAll != "off") RgbAll(rgbLastAll); }); };
+            br.ValueChanged += (o, e) => { rgbAllBright = br.Value; Settings.Set("rgbAllBright", rgbAllBright); rgbModel.Invalidate(); Debounce("allbr", 250, () => { if (rgbState == 3) RgbAdjustAll(rgbAllBright, -1); }); };
             // temperature colors
             EdCaps("TEMPERATURE COLORS", 18);
             var row = new Panel { Width = EdW, Height = 32, BackColor = Theme.Card, Margin = new Padding(0) };

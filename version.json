@@ -1,8 +1,8 @@
 {
-  "version": "14.7",
+  "version": "14.8",
   "date": "2026-12-03",
-  "notes": "Fixes: All devices now always shows the effect, colors, speed and brightness your devices are actually running (after loading a profile too), so adjusting them continues that effect. Case strips chained on a fan header: the old 32-LED guess saved by earlier versions is no longer restored, so the whole strip lights.",
-  "size": 4187648,
-  "sha256": "ef795c851f06451f049b91cad147ccc0e8b02a68952bc46a1cef320e02daaeb4",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.7.exe"
+  "notes": "RGB: brightness and speed on All devices now adjust the effect each device is actually running (never re-apply an older one), and the All devices selection follows the effect most devices run.",
+  "size": 4189184,
+  "sha256": "89cacab67ec592513f7a671ed85c767e6e47139706595adbedc016f918a11a7c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.8.exe"
 }
