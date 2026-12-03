@@ -1,8 +1,8 @@
 {
-  "version": "14.8",
+  "version": "14.9",
   "date": "2026-12-03",
-  "notes": "RGB: brightness and speed on All devices now adjust the effect each device is actually running (never re-apply an older one), and the All devices selection follows the effect most devices run.",
+  "notes": "RGB: patterns on long LED chains (fans plus a case strip on one header) repeat every fan-length, so each fan shows the full pattern instead of looking like one solid color.",
   "size": 4189184,
-  "sha256": "89cacab67ec592513f7a671ed85c767e6e47139706595adbedc016f918a11a7c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.8.exe"
+  "sha256": "55f69dfd70d6952d84c4ebf936abfe7f5eb2438d9906bdaa74929040430f537e",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.9.exe"
 }

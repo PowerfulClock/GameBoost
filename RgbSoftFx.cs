@@ -51,6 +51,9 @@ namespace GameBoost
         // i = LED index, n = LED count, t = time in seconds
         public static Color At(RgbMode m, int i, int n, double t)
         {
+            // Long chains (several fans + a strip on one header, or a generous LED count) repeat the pattern every 24 LEDs,
+            // about one fan ring, so every fan shows the full pattern instead of one slice of a huge stretched one.
+            const int Span = 24; if (n > 40) { i %= Span; n = Span; }
             int k = m.Value - Base; double pos = n > 1 ? i / (double)n : 0, sp = 0.15 + (m.Speed / 100.0) * 2.4;
             Color c1 = m.Colors.Count > 0 ? Rgb.Unpack(m.Colors[0]) : Color.Red, c2 = m.Colors.Count > 1 ? Rgb.Unpack(m.Colors[1]) : Color.Black;
             Color c;
