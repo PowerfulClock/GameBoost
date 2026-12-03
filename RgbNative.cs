@@ -424,7 +424,7 @@ namespace GameBoost
                 int idx = int.Parse(p[0]), max = int.Parse(p[2]); string name = p[3].StartsWith("Name for") ? "Onboard " + p[3].Substring(9) : p[3];
                 bool argb = max > 1;
                 int saved = Settings.GetInt("gbled_" + deviceNum + "_" + idx, -1);
-                zones.Add(new Z { Name = name, Idx = idx, Argb = argb, Count = argb ? (saved > 0 ? Math.Min(saved, max) : 32) : 1 });
+                zones.Add(new Z { Name = name, Idx = idx, Argb = argb, Count = argb ? (saved > 0 ? Math.Min(saved, max) : Math.Min(120, max)) : 1 }); // unknown length: 120 covers fans + a case strip chained on one header (32 left the end of longer chains unlit)
             }
             // Gen2 ARGB headers can count their own LEDs (fans and strips identify themselves)
             if (deviceNum == 0 && (pid == 0x5702 || pid == 0x5711 || pid == 0x8950) && (cmdFlags & 1) != 0 && stripDetect == 1) AutoCountLeds(); else if (zones.Any(x => x.Argb)) SetLedCount();

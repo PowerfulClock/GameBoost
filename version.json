@@ -1,8 +1,8 @@
 {
-  "version": "14.4",
-  "date": "2026-12-02",
-  "notes": "Fix: Corsair mouse DPI buttons. GameBoost now hands the mouse's button handling back to the mouse too, not just its lighting.",
+  "version": "14.5",
+  "date": "2026-12-03",
+  "notes": "Fix: long ARGB chains (fans plus a case strip on one header) now light all the way to the end. Headers whose length can't be read are set up for 120 LEDs instead of 32.",
   "size": 4185600,
-  "sha256": "762b9f8a425558fb54c85e63f2d39b87b8ac27390569b07cbe6a460f0ee641c7",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.4.exe"
+  "sha256": "a0aff971dea1790e2269f1bc6971f1828755c57a695bef3ce0f7186dc08aa3a0",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.5.exe"
 }
