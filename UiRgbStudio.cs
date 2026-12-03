@@ -212,8 +212,32 @@ namespace GameBoost
         }
 
         // ---- "All devices" ----
+        // "All devices" always shows what the devices are really running (after a profile load, a restart or single-device
+        // edits), so adjusting brightness / speed / color continues that effect instead of re-applying an older one.
+        void SyncAllFromDevices()
+        {
+            var ds = rgbDevs.Where(d => d.Mode != null && d.Modes.Any(SoftFx.Is)).ToList(); if (ds.Count == 0) return;
+            Func<RgbDevice, string> key = d => { var m = d.Mode; return SoftFx.Is(m) ? "fx:" + m.Name : m.Name == "Off" ? "off" : m.Name == "Breathing" ? "breathing" : m.Name == "Static" || m.Value == 0xFFFF || m.Name == "Direct" ? "static" : null; };
+            var keys = ds.Select(key).Distinct().ToList(); if (keys.Count != 1 || keys[0] == null) return;
+            string k = keys[0]; var m0 = ds[0].Mode;
+            if (k != rgbLastAll) { rgbLastAll = k; Settings.Set("rgbLastAll", k); }
+            if (k.StartsWith("fx:"))
+            {
+                if (m0.HasSpeed && m0.SpeedMax > m0.SpeedMin) { rgbAllSpeed = (int)Math.Round((m0.Speed - (double)m0.SpeedMin) * 100 / (m0.SpeedMax - m0.SpeedMin)); Settings.Set("rgbAllSpeed", rgbAllSpeed); }
+                for (int c = 0; c < m0.Colors.Count; c++) Settings.Set("rgbAllFx_" + m0.Name + "_" + c, Rgb.Hex(m0.Colors[c]));
+                if (m0.Colors.Count > 0) rgbAllColor = m0.Colors[0];
+            }
+            else if (k == "static")
+            {
+                uint c = m0.ModeColors && m0.ColorMode == 2 && m0.Colors.Count > 0 ? m0.Colors[0] : ds[0].Colors.Length > 0 ? ds[0].Colors[0] : rgbAllColor;
+                if (ds.All(d => d.Colors.Length > 0 && d.Colors.All(x => x == c)) || (m0.ModeColors && m0.ColorMode == 2)) rgbAllColor = c;
+            }
+            if (m0.HasBrightness && m0.BrMax > m0.BrMin) rgbAllBright = Math.Max(5, (int)Math.Round((m0.Brightness - (double)m0.BrMin) * 100 / (m0.BrMax - m0.BrMin)));
+            Settings.Set("rgbAllColor", Rgb.Hex(rgbAllColor)); Settings.Set("rgbAllBright", rgbAllBright);
+        }
         void AllEditor()
         {
+            if (rgbState == 3) try { SyncAllFromDevices(); } catch { }
             if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); MouseSection(); }
             EdCaps("EFFECT", 18);
             var fx = EdFlow();
@@ -408,7 +432,7 @@ namespace GameBoost
                         int size = (int)nu.Value;
                         RgbRun(() =>
                         {
-                            rgbCli.ResizeZone(d, zi, size); Thread.Sleep(300); var nd = rgbCli.Refresh(d); CopyDev(nd, d);
+                            Settings.Set("gbled_user", 1); rgbCli.ResizeZone(d, zi, size); Thread.Sleep(300); var nd = rgbCli.Refresh(d); CopyDev(nd, d);
                             var mm = d.Mode; if (mm != null && mm.PerLed && d.LedCount > 0) rgbCli.UpdateLeds(d, Enumerable.Repeat(rgbAllColor, d.LedCount).ToArray());
                             Ui(() => { RgbSaveDevice(d); RgbRebuildCard(d); Notify(d.Zones[zi].Name + " set to " + size + " LEDs", Theme.Accent); });
                         });

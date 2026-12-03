@@ -1,8 +1,8 @@
 {
-  "version": "14.6",
+  "version": "14.7",
   "date": "2026-12-03",
-  "notes": "Fix: loading an RGB profile now also selects its effect, colors, speed and brightness in the controls, so adjusting anything afterwards keeps the profile instead of jumping back.",
-  "size": 4186112,
-  "sha256": "94e201a86483d029fe04abddfcb6797a8ab324b7f37597bb6239979e3c412764",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.6.exe"
+  "notes": "Fixes: All devices now always shows the effect, colors, speed and brightness your devices are actually running (after loading a profile too), so adjusting them continues that effect. Case strips chained on a fan header: the old 32-LED guess saved by earlier versions is no longer restored, so the whole strip lights.",
+  "size": 4187648,
+  "sha256": "ef795c851f06451f049b91cad147ccc0e8b02a68952bc46a1cef320e02daaeb4",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.7.exe"
 }

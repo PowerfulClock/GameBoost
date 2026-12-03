@@ -355,6 +355,8 @@ namespace GameBoost
             var p = v.Split('|'); if (p.Length < 8) return;
             // zone sizes (ARGB headers) first, since they change the LED count
             var sizes = p[7].Split(',').Select(x => { uint n; return uint.TryParse(x, out n) ? n : 0u; }).ToArray(); bool resized = false;
+            // only LED counts you set yourself are restored (older versions saved the 32-LED guess, which cut long chains in half)
+            if (Settings.GetInt("gbled_user", 0) == 1)
             for (int i = 0; i < d.Zones.Count && i < sizes.Length; i++)
                 if (d.Zones[i].Resizable && sizes[i] != d.Zones[i].Count && sizes[i] >= d.Zones[i].Min && sizes[i] <= d.Zones[i].Max) { rgbCli.ResizeZone(d, i, (int)sizes[i]); resized = true; }
             if (resized) { Thread.Sleep(300); var nd = rgbCli.Refresh(d); CopyDev(nd, d); }
