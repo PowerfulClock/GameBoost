@@ -61,7 +61,7 @@ namespace GameBoost
                         catch (Exception ex) { RgbProblem("RGB: " + ex.Message); }
                         finally { rgbJobStart = DateTime.MaxValue; }
                     }
-                }) { IsBackground = true, Name = "RGB", Priority = ThreadPriority.AboveNormal };
+                }) { IsBackground = true, Name = "RGB", Priority = ThreadPriority.Normal };
                 rgbThread.Start();
             }
             if (rgbQ.Count < 50) rgbQ.Add(a);
@@ -76,6 +76,7 @@ namespace GameBoost
 
         // Streams GameBoost's own lighting patterns to the LEDs (~25 fps), only while a device is using one
         Thread rgbFxThread; volatile bool rgbFxBusy; readonly System.Diagnostics.Stopwatch rgbFxClock = System.Diagnostics.Stopwatch.StartNew();
+        readonly Dictionary<RgbDevice, double> fxCost = new Dictionary<RgbDevice, double>(); readonly Dictionary<RgbDevice, DateTime> fxNext = new Dictionary<RgbDevice, DateTime>();
         void StartSoftFx()
         {
             if (rgbFxThread != null) return;
@@ -92,9 +93,20 @@ namespace GameBoost
                     if (rgbFxBusy || (rgbQ != null && rgbQ.Count > 0)) continue; // your clicks always go first
                     rgbFxBusy = true;
                     double t = rgbFxClock.Elapsed.TotalSeconds;
-                    RgbRun(() => { try { var io = rgbCli; if (io == null) return; if (io.Fading) io.FadeTick(t); foreach (var d in devs) { var m = d.Mode; if (SoftFx.Is(m) && !io.IsFading(d)) io.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t)); } } finally { rgbFxBusy = false; } });
+                    RgbRun(() => { try { var io = rgbCli; if (io == null) return; if (io.Fading) io.FadeTick(t); foreach (var d in devs)
+                    {
+                        var m = d.Mode; if (!SoftFx.Is(m) || io.IsFading(d)) continue;
+                        // Slow buses (RAM over SMBus: the chip is polled in a tight loop for every byte) get fewer frames, so a
+                        // pattern never costs more than ~15% of one core per device
+                        double avg; fxCost.TryGetValue(d, out avg); DateTime due; fxNext.TryGetValue(d, out due);
+                        if (DateTime.Now < due) continue;
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
+                        io.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t));
+                        double ms = sw.Elapsed.TotalMilliseconds; avg = avg <= 0 ? ms : avg * 0.8 + ms * 0.2; fxCost[d] = avg;
+                        fxNext[d] = DateTime.Now.AddMilliseconds(Math.Min(500, Math.Max(0, avg * 6 - 40)));
+                    } } finally { rgbFxBusy = false; } });
                 }
-            }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.AboveNormal };
+            }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.BelowNormal };
             rgbFxThread.Start();
         }
         void Debounce(string key, int ms, Action a)

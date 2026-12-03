@@ -1,8 +1,8 @@
 {
-  "version": "15.1",
+  "version": "15.2",
   "date": "2026-12-03",
-  "notes": "Fix: RGB patterns no longer stutter while GameBoost is minimized to the tray; low-power mode keeps the lighting thread running smoothly when a pattern is active.",
-  "size": 4189696,
-  "sha256": "a6b1f69607d38fc80a4997bd6c5ba55a974929a6fd140bd368f3d35e4f260d73",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.1.exe"
+  "notes": "Fix: high CPU use while RGB patterns run. Devices on slow buses (RAM lighting is polled over SMBus) now get fewer pattern frames, so a pattern never costs more than a small slice of the CPU; lighting threads no longer run above normal priority.",
+  "size": 4190208,
+  "sha256": "397457911e6bc4faa033a229c380c4bd87ffdd4932b5708a7a184c679e3e95cd",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.2.exe"
 }
