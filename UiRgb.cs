@@ -349,14 +349,15 @@ namespace GameBoost
             string v = string.Join("|", new[] { m.Name.Replace("|", "/"), m.Speed.ToString(), m.Brightness.ToString(), m.Direction.ToString(), m.ColorMode.ToString(), string.Join(",", m.Colors.Select(Rgb.Hex)), leds, string.Join(",", d.Zones.Select(z => z.Count.ToString())) });
             Settings.Set(KeyOf(d), v);
         }
-        void RgbRestoreDevice(RgbDevice d)
+        void RgbRestoreDevice(RgbDevice d) { RgbRestoreDevice(d, true); }
+        void RgbRestoreDevice(RgbDevice d, bool sizes0)
         {
             string v = Settings.Get(KeyOf(d), null); if (string.IsNullOrEmpty(v)) return;
             var p = v.Split('|'); if (p.Length < 8) return;
             // zone sizes (ARGB headers) first, since they change the LED count
             var sizes = p[7].Split(',').Select(x => { uint n; return uint.TryParse(x, out n) ? n : 0u; }).ToArray(); bool resized = false;
             // only LED counts you set yourself are restored (older versions saved the 32-LED guess, which cut long chains in half)
-            if (Settings.GetInt("gbled_user", 0) == 1)
+            if (sizes0 && Settings.GetInt("gbled_user", 0) == 1)
             for (int i = 0; i < d.Zones.Count && i < sizes.Length; i++)
                 if (d.Zones[i].Resizable && sizes[i] != d.Zones[i].Count && sizes[i] >= d.Zones[i].Min && sizes[i] <= d.Zones[i].Max) { rgbCli.ResizeZone(d, i, (int)sizes[i]); resized = true; }
             if (resized) { Thread.Sleep(300); var nd = rgbCli.Refresh(d); CopyDev(nd, d); }

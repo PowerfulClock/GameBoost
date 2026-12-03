@@ -44,7 +44,12 @@ namespace GameBoost
             Dictionary<string, string> kv;
             try { kv = Encoding.UTF8.GetString(Convert.FromBase64String(data)).Split('\n').Where(l => l.Contains('\t')).ToDictionary(l => l.Substring(0, l.IndexOf('\t')), l => l.Substring(l.IndexOf('\t') + 1)); }
             catch { Notify("That profile couldn't be read.", Theme.Warn); return; }
-            foreach (var p in kv) Settings.Set(p.Key, p.Value);
+            foreach (var p in kv)
+            {
+                string v = p.Value;
+                if (p.Key.StartsWith("rgbdev_")) { var cur = Settings.Get(p.Key, null); var a = v.Split('|'); var b = cur != null ? cur.Split('|') : null; if (a.Length >= 8 && b != null && b.Length >= 8) { a[7] = b[7]; v = string.Join("|", a); } } // keep today's LED counts
+                Settings.Set(p.Key, v);
+            }
             if (!kv.ContainsKey("rgbLastAll"))
             {   // older profile: work out the shared effect from the devices' saved modes
                 var names = rgbDevs.Select(d => { var v = Settings.Get(KeyOf(d), ""); int a = v.IndexOf('|'); return a > 0 ? v.Substring(0, a) : ""; }).Where(x => x.Length > 0).Distinct().ToList();
@@ -57,7 +62,7 @@ namespace GameBoost
             if (rgbState == 3)
                 RgbRun(() =>
                 {
-                    foreach (var d in rgbDevs.ToList()) { try { RgbRestoreDevice(d); } catch { } }
+                    foreach (var d in rgbDevs.ToList()) { try { RgbRestoreDevice(d, false); /* LED counts belong to the hardware, not the profile */ } catch { } }
                     if (rgbTempOn) RgbTempTick();
                     Ui(() => { RgbBuildDevices(); RgbRefreshEditor(); if (rgbModel != null) rgbModel.Invalidate(); });
                 });

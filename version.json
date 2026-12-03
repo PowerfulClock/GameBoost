@@ -1,8 +1,8 @@
 {
-  "version": "14.9",
+  "version": "15.0",
   "date": "2026-12-03",
-  "notes": "RGB: patterns on long LED chains (fans plus a case strip on one header) repeat every fan-length, so each fan shows the full pattern instead of looking like one solid color.",
-  "size": 4189184,
-  "sha256": "55f69dfd70d6952d84c4ebf936abfe7f5eb2438d9906bdaa74929040430f537e",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-14.9.exe"
+  "notes": "RGB: LED counts you set are kept for good; loading a profile no longer changes them.",
+  "size": 4189696,
+  "sha256": "bd105257583c15f197c3011dab851afa46719c780052334b1e6efb1b84d41e09",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.0.exe"
 }
