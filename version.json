@@ -1,8 +1,8 @@
 {
-  "version": "15.0",
+  "version": "15.1",
   "date": "2026-12-03",
-  "notes": "RGB: LED counts you set are kept for good; loading a profile no longer changes them.",
+  "notes": "Fix: RGB patterns no longer stutter while GameBoost is minimized to the tray; low-power mode keeps the lighting thread running smoothly when a pattern is active.",
   "size": 4189696,
-  "sha256": "bd105257583c15f197c3011dab851afa46719c780052334b1e6efb1b84d41e09",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.0.exe"
+  "sha256": "a6b1f69607d38fc80a4997bd6c5ba55a974929a6fd140bd368f3d35e4f260d73",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.1.exe"
 }

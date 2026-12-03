@@ -61,7 +61,7 @@ namespace GameBoost
                         catch (Exception ex) { RgbProblem("RGB: " + ex.Message); }
                         finally { rgbJobStart = DateTime.MaxValue; }
                     }
-                }) { IsBackground = true, Name = "RGB" };
+                }) { IsBackground = true, Name = "RGB", Priority = ThreadPriority.AboveNormal };
                 rgbThread.Start();
             }
             if (rgbQ.Count < 50) rgbQ.Add(a);
@@ -94,7 +94,7 @@ namespace GameBoost
                     double t = rgbFxClock.Elapsed.TotalSeconds;
                     RgbRun(() => { try { var io = rgbCli; if (io == null) return; if (io.Fading) io.FadeTick(t); foreach (var d in devs) { var m = d.Mode; if (SoftFx.Is(m) && !io.IsFading(d)) io.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t)); } } finally { rgbFxBusy = false; } });
                 }
-            }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.BelowNormal };
+            }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.AboveNormal };
             rgbFxThread.Start();
         }
         void Debounce(string key, int ms, Action a)

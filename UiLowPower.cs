@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -21,10 +22,12 @@ namespace GameBoost
             if (on)
             {
                 timer.Stop(); if (tempTimer != null) tempTimer.Stop();
-                bool overlayOn = overlay != null;
-                try { me.PriorityClass = overlayOn ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Idle; } catch { }
-                // Efficiency mode (EcoQoS) only when the overlay isn't running, so FPS readings stay responsive
-                if (!overlayOn) SetEco(me, true);
+                // RGB patterns are animated by GameBoost itself: idle priority + efficiency mode starve that thread and the
+                // lights stutter, so keep normal scheduling (still below normal priority) while a pattern is running
+                bool rgbLive = rgbState == 3 && rgbDevs.Any(d => SoftFx.Is(d.Mode));
+                bool keepUp = overlay != null || rgbLive;
+                try { me.PriorityClass = keepUp ? ProcessPriorityClass.BelowNormal : ProcessPriorityClass.Idle; } catch { }
+                if (!keepUp) SetEco(me, true);
                 GC.Collect(); GC.WaitForPendingFinalizers(); try { EmptyWorkingSet(me.Handle); } catch { }
                 Log("Minimized: GameBoost switched to low-power mode.");
             }
