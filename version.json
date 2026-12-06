@@ -1,8 +1,8 @@
 {
-  "version": "15.3",
+  "version": "15.4",
   "date": "2026-12-06",
-  "notes": "Startup: GameBoost now starts at sign-in from its own copy in AppData instead of the Desktop/OneDrive copy (which could be unavailable or locked right after sign-in). Shutdown: all RGB is turned off when Windows shuts down or restarts, and your lighting comes back at the next start.",
-  "size": 4191744,
-  "sha256": "8139a644b3f9295e16bfe8d092af6604f1e0f2f73eb15d2631aebfc281ea1660",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.3.exe"
+  "notes": "RGB: RAM sticks always match. Patterns run on both sticks at the same moment, and changing one stick changes its matching sticks too.",
+  "size": 4192768,
+  "sha256": "281f0d7fb9d5ef3f184500c0216d92ae0e9da312d823ad63d2c24e44c26e0675",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.4.exe"
 }

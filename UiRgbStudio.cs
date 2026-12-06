@@ -493,6 +493,15 @@ namespace GameBoost
         {
             int idx = d.ActiveMode; var mm = m.Clone(); uint[] leds = (uint[])d.Colors.Clone();
             d.Modes[idx] = mm.Clone(); rgbModel.Invalidate();
+            // RAM sticks are one kit: a change to one stick goes to its matching sticks too, so they never drift apart
+            if (d.Type == 1 && Settings.GetInt("rgbRamLinked", 1) == 1)
+                foreach (var o in rgbDevs.Where(x => x != d && x.Type == 1 && x.Vendor == d.Vendor).ToList())
+                {
+                    int oi = o.Modes.FindIndex(x => x.Name == mm.Name); if (oi < 0) continue;
+                    var om = mm.Clone(); var ol = o.LedCount == leds.Length ? (uint[])leds.Clone() : Enumerable.Repeat(leds.Length > 0 ? leds[0] : 0u, o.LedCount).ToArray();
+                    o.Colors = ol; o.Modes[oi] = om.Clone(); o.ActiveMode = oi; var oo = o;
+                    RgbRun(() => { rgbCli.UpdateMode(oo, oi, om); if (om.PerLed && ol.Length > 0) rgbCli.UpdateLeds(oo, ol); Ui(() => RgbSaveDevice(oo)); });
+                }
             RgbRun(() => { string c0 = rgbCli.Counts(d); rgbCli.UpdateMode(d, idx, mm); if (mm.PerLed && leds.Length > 0) rgbCli.UpdateLeds(d, leds); Log("RGB " + d.Name + ": " + mm.Name + " " + (mm.ModeColors && mm.Colors.Count > 0 ? Rgb.Hex(mm.Colors[0]) : leds.Length > 0 ? Rgb.Hex(leds[0]) : "") + " [" + c0 + "→" + rgbCli.Counts(d) + "]"); Ui(() => { RgbSaveDevice(d); if (rebuild) RgbRebuildCard(d); else RgbBuildChipsDots(); }); });
         }
 

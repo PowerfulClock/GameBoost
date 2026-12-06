@@ -76,7 +76,7 @@ namespace GameBoost
 
         // Streams GameBoost's own lighting patterns to the LEDs (~25 fps), only while a device is using one
         Thread rgbFxThread; volatile bool rgbFxBusy; readonly System.Diagnostics.Stopwatch rgbFxClock = System.Diagnostics.Stopwatch.StartNew();
-        readonly Dictionary<RgbDevice, double> fxCost = new Dictionary<RgbDevice, double>(); readonly Dictionary<RgbDevice, DateTime> fxNext = new Dictionary<RgbDevice, DateTime>();
+        readonly Dictionary<string, double> fxCost = new Dictionary<string, double>(); readonly Dictionary<string, DateTime> fxNext = new Dictionary<string, DateTime>(); readonly Dictionary<string, double> fxGroupAt = new Dictionary<string, double>();
         void StartSoftFx()
         {
             if (rgbFxThread != null) return;
@@ -98,12 +98,15 @@ namespace GameBoost
                         var m = d.Mode; if (!SoftFx.Is(m) || io.IsFading(d)) continue;
                         // Slow buses (RAM over SMBus: the chip is polled in a tight loop for every byte) get fewer frames, so a
                         // pattern never costs more than ~15% of one core per device
-                        double avg; fxCost.TryGetValue(d, out avg); DateTime due; fxNext.TryGetValue(d, out due);
-                        if (DateTime.Now < due) continue;
+                        // RAM sticks share one schedule (and one moment in the pattern), so both sticks always match
+                        string gk = d.Type == 1 ? "ram" : d.Name; var now = DateTime.Now;
+                        double avg; fxCost.TryGetValue(gk, out avg); DateTime due; fxNext.TryGetValue(gk, out due);
+                        if (now < due && !(d.Type == 1 && fxGroupAt.ContainsKey(gk) && fxGroupAt[gk] == t)) continue;
+                        fxGroupAt[gk] = t;
                         var sw = System.Diagnostics.Stopwatch.StartNew();
                         io.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t));
-                        double ms = sw.Elapsed.TotalMilliseconds; avg = avg <= 0 ? ms : avg * 0.8 + ms * 0.2; fxCost[d] = avg;
-                        fxNext[d] = DateTime.Now.AddMilliseconds(Math.Min(500, Math.Max(0, avg * 6 - 40)));
+                        double ms = sw.Elapsed.TotalMilliseconds; avg = avg <= 0 ? ms : avg * 0.8 + ms * 0.2; fxCost[gk] = avg;
+                        fxNext[gk] = now.AddMilliseconds(Math.Min(500, Math.Max(0, avg * 6 * (d.Type == 1 ? 2 : 1) - 40)));
                     } } finally { rgbFxBusy = false; } });
                 }
             }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.BelowNormal };
