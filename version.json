@@ -1,8 +1,8 @@
 {
-  "version": "15.7",
+  "version": "15.8",
   "date": "2026-12-06",
-  "notes": "Fix: no more error spam while Gigabyte RGB Fusion runs in the background. You're asked once whether GameBoost should close it; while it's allowed to run, lighting hiccups go to the log with at most one reminder every 30 minutes. New 'Close RGB Fusion automatically' switch on the RGB page; repeated messages are never shown twice within 10 minutes.",
-  "size": 4201472,
-  "sha256": "55ac23a547b664d1d63d671739cfabe8cb778275de60df4c25416ff52699d443",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.7.exe"
+  "notes": "RGB RAM: patterns now run on the RAM sticks' own built-in effects (Rainbow Wave, Spectrum Cycle, Chase Fade, Breathing, Flashing...) with your colors and speed, so they're perfectly smooth, use no CPU, and both sticks get the same effect in one go.",
+  "size": 4226048,
+  "sha256": "b1fc57903dacef3c128a560d4dd734ce48670bb6c3cda9ca42fab2c0f19aefbf",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.8.exe"
 }

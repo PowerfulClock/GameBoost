@@ -170,9 +170,44 @@ namespace GameBoost
             return ch(0) | ch(8) << 8 | ch(16) << 16;
         }
 
+        // RAM lighting sits on the slow SMBus: streaming a pattern frame by frame is choppy and costs CPU. RAM sticks run the
+        // matching effect built into their own chip instead (smooth, zero CPU); the app still shows the pattern you picked.
+        readonly HashSet<RgbDevice> hwMapped = new HashSet<RgbDevice>();
+        public bool IsHw(RgbDevice d) { return hwMapped.Contains(d); }
+        bool RamHardware(RgbDevice d, IRgbDriver r, int idx, RgbMode m)
+        {
+            if (!(r is EneDram) || !SoftFx.Is(m)) { hwMapped.Remove(d); return false; }
+            uint c1 = m.Colors.Count > 0 ? m.Colors[0] : 0x0000FF, c2 = m.Colors.Count > 1 ? m.Colors[1] : 0;
+            string hw; Func<int, uint> led;
+            switch (m.Name)
+            {
+                case "Rainbow Wave": hw = "Rainbow Wave"; led = i => 0; break;
+                case "Rainbow Cycle": hw = "Spectrum Cycle"; led = i => 0; break;
+                case "Breathing Rainbow": hw = "Spectrum Cycle Breathing"; led = i => 0; break;
+                case "Aurora": hw = "Spectrum Cycle Wave"; led = i => 0; break;
+                case "Color Wave": case "Ocean": hw = "Chase Fade"; led = i => i % 2 == 0 ? c1 : c2; break;
+                case "Comet": case "Meteor Rain": hw = "Chase Fade"; led = i => c1; break;
+                case "Theater Chase": hw = "Chase"; led = i => i % 3 == 0 ? c1 : c2; break;
+                case "Heartbeat": case "Fire": hw = "Breathing"; led = i => c1; break;
+                case "Twinkle": hw = "Random Flicker"; led = i => c1; break;
+                case "Police": hw = "Flashing"; led = i => i < d.LedCount / 2 ? c1 : c2; break;
+                case "Color Strobe": hw = "Flashing"; led = i => c1; break;
+                default: hw = "Spectrum Cycle"; led = i => c1; break;
+            }
+            int hi = d.Modes.FindIndex(x => x.Name == hw); if (hi < 0) { hwMapped.Remove(d); return false; }
+            var hm = d.Modes[hi].Clone();
+            if (hm.HasSpeed) hm.Speed = (uint)Math.Round(4 - 4 * Math.Max(0, Math.Min(100, m.Speed)) / 100.0); // ENE: 4 = slow ... 0 = fast
+            var cols = new uint[d.LedCount]; for (int i = 0; i < cols.Length; i++) { uint c = led(i); cols[i] = m.HasBrightness ? Rgb.Scale(c, (int)m.Brightness) : c; }
+            fades.Remove(d);
+            var keepCols = d.Colors; d.Colors = cols; d.ActiveMode = hi;
+            Guard(r, () => r.UpdateMode(hi, hm, false));
+            d.Colors = cols; d.Modes[idx] = m.Clone(); d.ActiveMode = idx; hwMapped.Add(d); shown.Remove(d);
+            return true;
+        }
         public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
         {
             var r = Of(d); if (r == null) return;
+            if (RamHardware(d, r, idx, m)) return;
             if (StartFade(d, r, idx, m, save)) return;
             fades.Remove(d);
             if (SoftFx.Is(m))
@@ -187,6 +222,7 @@ namespace GameBoost
         public void UpdateLeds(RgbDevice d, uint[] colors)
         {
             var r = Of(d); if (r == null) return;
+            if (hwMapped.Contains(d) && SoftFx.Is(d.Mode)) return; // the stick's own chip is animating it
             Fade f; if (fades.TryGetValue(d, out f)) { if (f.Target != null && !SoftFx.Is(d.Mode)) f.Target = StaticLook(d, d.Mode, colors); return; } // the fade draws it
             d.Colors = (uint[])colors.Clone(); Remember(d, d.Colors);
             if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.ActiveMode = di; try { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; } }

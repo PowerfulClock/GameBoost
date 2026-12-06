@@ -112,7 +112,7 @@ namespace GameBoost
                     double t = rgbFxClock.Elapsed.TotalSeconds;
                     RgbRun(() => { try { var io = rgbCli; if (io == null) return; if (io.Fading) io.FadeTick(t); foreach (var d in devs)
                     {
-                        var m = d.Mode; if (!SoftFx.Is(m) || io.IsFading(d)) continue;
+                        var m = d.Mode; if (!SoftFx.Is(m) || io.IsFading(d) || io.IsHw(d)) continue;
                         // Slow buses (RAM over SMBus: the chip is polled in a tight loop for every byte) get fewer frames, so a
                         // pattern never costs more than ~15% of one core per device
                         // RAM sticks share one schedule (and one moment in the pattern), so both sticks always match
