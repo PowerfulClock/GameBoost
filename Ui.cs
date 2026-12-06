@@ -468,6 +468,7 @@ namespace GameBoost
         [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == 0x0011 /* WM_QUERYENDSESSION: shutdown, restart or sign-out */) { try { RgbShutdownOff(); } catch { } }
             if (m.Msg == 0x0312 && m.WParam.ToInt32() == 77) { tOverlay.Checked = !tOverlay.Checked; ToggleOverlay(); if (lowPower) { lowPower = false; SetLowPower(true); } }
             base.WndProc(ref m);
         }

@@ -43,10 +43,27 @@ namespace GameBoost
             }
             catch (Exception ex) { output = ex.Message; return -1; }
         }
-        public static bool IsOn() { string o; return Run("/Query /TN " + Task + " /V /FO LIST", out o) == 0 && o.IndexOf(System.IO.Path.GetFileName(Application.ExecutablePath), StringComparison.OrdinalIgnoreCase) >= 0; }
+        public static bool IsOn() { string o; return Run("/Query /TN " + Task + " /V /FO LIST", out o) == 0 && o.IndexOf("GameBoost\\app\\GameBoost.exe", StringComparison.OrdinalIgnoreCase) >= 0; }
         public static bool Exists() { string o; return Run("/Query /TN " + Task, out o) == 0; }
+        // The copy Windows starts at sign-in lives in %LocalAppData%\GameBoost\app: a Desktop / Downloads / OneDrive copy
+        // may still be offline or locked by OneDrive's sync right after sign-in, which made startup hit-and-miss.
+        public static string LocalExe()
+        {
+            string dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameBoost", "app"), dst = System.IO.Path.Combine(dir, "GameBoost.exe");
+            try
+            {
+                string me = Application.ExecutablePath;
+                if (string.Equals(System.IO.Path.GetFullPath(me), System.IO.Path.GetFullPath(dst), StringComparison.OrdinalIgnoreCase)) return dst;
+                System.IO.Directory.CreateDirectory(dir);
+                var a = new System.IO.FileInfo(me); var b = new System.IO.FileInfo(dst);
+                if (!b.Exists || b.Length != a.Length || b.LastWriteTimeUtc < a.LastWriteTimeUtc) System.IO.File.Copy(me, dst, true);
+                return dst;
+            }
+            catch { return System.IO.File.Exists(dst) ? dst : Application.ExecutablePath; }
+        }
         public static string Enable()
         {
+            string exePath = LocalExe();
             string o; int c;
             try
             {
@@ -57,15 +74,15 @@ namespace GameBoost
                     + "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>"
                     + "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>6</Priority><StartWhenAvailable>true</StartWhenAvailable><RestartOnFailure><Interval>PT1M</Interval><Count>3</Count></RestartOnFailure>"
                     + "<IdleSettings><StopOnIdleEnd>false</StopOnIdleEnd></IdleSettings><Enabled>true</Enabled></Settings>"
-                    + "<Actions Context=\"Author\"><Exec><Command>\"" + System.Security.SecurityElement.Escape(Application.ExecutablePath) + "\"</Command><Arguments>--startup</Arguments></Exec></Actions></Task>";
+                    + "<Actions Context=\"Author\"><Exec><Command>\"" + System.Security.SecurityElement.Escape(exePath) + "\"</Command><Arguments>--startup</Arguments></Exec></Actions></Task>";
                 string tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GameBoostTask.xml");
                 System.IO.File.WriteAllText(tmp, xml, System.Text.Encoding.Unicode);
                 c = Run("/Create /F /TN " + Task + " /XML \"" + tmp + "\"", out o);
                 try { System.IO.File.Delete(tmp); } catch { }
-                if (c == 0) { Settings.Set("taskV", 2); return null; }
+                if (c == 0) { Settings.Set("taskV", 3); return null; }
             }
             catch { }
-            c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0000:20 /TR \"\\\"" + Application.ExecutablePath + "\\\" --startup\"", out o);
+            c = Run("/Create /F /TN " + Task + " /SC ONLOGON /RL HIGHEST /DELAY 0000:20 /TR \"\\\"" + exePath + "\\\" --startup\"", out o);
             return c == 0 ? null : o.Trim();
         }
         public static void Disable() { string o; Run("/Delete /F /TN " + Task, out o); }

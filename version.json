@@ -1,8 +1,8 @@
 {
-  "version": "15.2",
-  "date": "2026-12-03",
-  "notes": "Fix: high CPU use while RGB patterns run. Devices on slow buses (RAM lighting is polled over SMBus) now get fewer pattern frames, so a pattern never costs more than a small slice of the CPU; lighting threads no longer run above normal priority.",
-  "size": 4190208,
-  "sha256": "397457911e6bc4faa033a229c380c4bd87ffdd4932b5708a7a184c679e3e95cd",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.2.exe"
+  "version": "15.3",
+  "date": "2026-12-06",
+  "notes": "Startup: GameBoost now starts at sign-in from its own copy in AppData instead of the Desktop/OneDrive copy (which could be unavailable or locked right after sign-in). Shutdown: all RGB is turned off when Windows shuts down or restarts, and your lighting comes back at the next start.",
+  "size": 4191744,
+  "sha256": "8139a644b3f9295e16bfe8d092af6604f1e0f2f73eb15d2631aebfc281ea1660",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.3.exe"
 }

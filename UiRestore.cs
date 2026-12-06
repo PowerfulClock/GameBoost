@@ -42,7 +42,8 @@ namespace GameBoost
             }
             // Keep the startup task pointing at this exe if it moved, and ask once on first run
             // Start with Windows is ON by default; only stays off if the user turned it off with the switch
-            if (Settings.GetInt("autostartUserOff", 0) != 1 && Settings.GetInt("taskV", 0) < 2 && AutoStart.Exists()) { var e2 = AutoStart.Enable(); if (e2 != null) Log("Couldn't update the startup task: " + e2); }
+            if (Settings.GetInt("autostartUserOff", 0) != 1) System.Threading.ThreadPool.QueueUserWorkItem(_ => AutoStart.LocalExe()); // keep the sign-in copy current
+            if (Settings.GetInt("autostartUserOff", 0) != 1 && Settings.GetInt("taskV", 0) < 3 && AutoStart.Exists()) { var e2 = AutoStart.Enable(); if (e2 != null) Log("Couldn't update the startup task: " + e2); }
             if (Settings.GetInt("autostartUserOff", 0) != 1 && !AutoStart.IsOn())
             {
                 var err = AutoStart.Enable();

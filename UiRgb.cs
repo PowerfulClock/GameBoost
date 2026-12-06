@@ -194,6 +194,30 @@ namespace GameBoost
 
         // Called at startup when RGB control was on: restart the engine quietly and put the saved lighting back
         int rgbBootTries;
+        // Shutting down: turn every light off before Windows goes (motherboard RGB headers keep standby power, so otherwise the
+        // fans / strips keep glowing after the PC is off). Not saved: your lighting comes back at the next start.
+        bool rgbShutDone;
+        void RgbShutdownOff()
+        {
+            if (rgbShutDone || rgbState != 3 || rgbCli == null || Settings.GetInt("rgbOffAtShutdown", 1) != 1) return; rgbShutDone = true;
+            RgbIo.Smooth = false; var io = rgbCli; var devs = rgbDevs.ToList();
+            var done = new System.Threading.ManualResetEventSlim();
+            RgbRun(() =>
+            {
+                foreach (var d in devs)
+                {
+                    try
+                    {
+                        int idx = d.FindMode("Off");
+                        if (idx >= 0) io.UpdateMode(d, idx, d.Modes[idx].Clone(), false);
+                        else { int di = d.FindMode("Direct", "Custom", "Static"); if (di >= 0) { var m = d.Modes[di].Clone(); if (m.ModeColors && m.Colors.Count > 0) { m.Colors = m.Colors.Select(x => 0u).ToList(); m.ColorMode = 2; } if (m.HasBrightness) m.Brightness = m.BrMin; d.Colors = new uint[d.LedCount]; io.UpdateMode(d, di, m, false); if (m.PerLed && d.LedCount > 0) io.UpdateLeds(d, new uint[d.LedCount]); } }
+                    }
+                    catch { }
+                }
+                done.Set();
+            });
+            done.Wait(4000);
+        }
         void RgbAutoStart()
         {
             if (Settings.GetInt("rgbOn", 0) != 1) return;
