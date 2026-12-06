@@ -261,7 +261,7 @@ namespace GameBoost
         void AllEditor()
         {
             if (rgbState == 3) try { SyncAllFromDevices(); } catch { }
-            if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); MouseSection(); }
+            if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); MouseSection(); FusionSection(); }
             EdCaps("EFFECT", 18);
             var fx = EdFlow();
             var fxList = new List<string[]> { new[] { "Static", "static" }, new[] { "Breathing", "breathing" } };
@@ -316,6 +316,15 @@ namespace GameBoost
             };
         }
         static bool FxHasColor(string name) { var f = SoftFx.All.FirstOrDefault(x => x.Name == name); return f != null && f.Colors > 0; }
+        void FusionSection()
+        {
+            bool on = Settings.GetInt("rgbCloseFusion", 0) == 1;
+            EdCaps("GIGABYTE RGB FUSION", 18);
+            EdText(on ? "GameBoost closes RGB Fusion whenever it's controlling your lights, so the two never fight." : "RGB Fusion is allowed to keep running. It also controls your motherboard lights, so some changes from GameBoost may be undone.", Theme.Dim, 8.5f, false, 2);
+            var b = new RgbPill(on ? "Close RGB Fusion automatically: On" : "Close RGB Fusion automatically: Off") { Sel = on, Margin = new Padding(0, 6, 0, 0) };
+            b.Click += (o, e) => { Settings.Set("rgbCloseFusion", on ? 2 : 1); if (!on && RgbDetect.FusionRunning()) RgbRun(() => { RgbDetect.CloseFusion(); Thread.Sleep(500); foreach (var d in rgbDevs.ToList()) { try { RgbRestoreDevice(d); } catch { } } }); RgbRefreshEditor(); };
+            rgbEd.Controls.Add(b);
+        }
         void MouseSection()
         {
             bool on = Settings.GetInt("rgbMouseCtl", 0) == 1;

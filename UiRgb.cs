@@ -68,10 +68,25 @@ namespace GameBoost
             if (rgbQ.Count < 50) rgbQ.Add(a);
         }
         // At most one message every 15 s, and never a rebuild of the page (that made dropdowns unusable)
+        // One notice at a time, never the same one twice within 10 minutes; while RGB Fusion is running (and you chose to
+        // keep it) device hiccups are expected, so they go to the log only
+        readonly Dictionary<string, DateTime> rgbSeen = new Dictionary<string, DateTime>();
         void RgbProblem(string msg)
         {
-            if ((DateTime.Now - rgbLastProblem).TotalSeconds < 15) return; rgbLastProblem = DateTime.Now;
+            lock (rgbSeen)
+            {
+                DateTime at; if (rgbSeen.TryGetValue(msg, out at) && (DateTime.Now - at).TotalMinutes < 10) return;
+                rgbSeen[msg] = DateTime.Now;
+            }
+            if (Settings.GetInt("rgbCloseFusion", 0) != 1 && RgbDetect.FusionRunning()) { Log(msg); RgbFusionNote(); return; }
+            if ((DateTime.Now - rgbLastProblem).TotalSeconds < 60) { Log(msg); return; } rgbLastProblem = DateTime.Now;
             Ui(() => Notify(msg, Theme.Warn));
+        }
+        DateTime rgbFusionNoted;
+        void RgbFusionNote()
+        {
+            if ((DateTime.Now - rgbFusionNoted).TotalMinutes < 30) return; rgbFusionNoted = DateTime.Now;
+            Ui(() => Notify("Gigabyte RGB Fusion is running and is also controlling your lights, so some changes may not stick. Close it, or turn on \"Close RGB Fusion automatically\" on the RGB page.", Theme.Warn));
         }
         void Ui(Action a) { try { if (!IsDisposed) BeginInvoke(a); } catch { } }
 
@@ -134,10 +149,11 @@ namespace GameBoost
         {
             if (rgbState == 1) return;
             if (rescan) Settings.Set("gpuI2cBad", 0);
-            if (Settings.GetInt("rgbCloseFusion", 0) != 1 && RgbDetect.FusionRunning() && Visible && WindowState != FormWindowState.Minimized)
+            if (Settings.GetInt("rgbCloseFusion", 0) == 0 && RgbDetect.FusionRunning() && Visible && WindowState != FormWindowState.Minimized)
             {
                 if (MessageBox.Show(this, "Gigabyte RGB Fusion is running in the background (GvLedServices). It keeps rewriting your lights, so anything GameBoost sets gets undone straight away.\n\nClose it now, and automatically whenever GameBoost controls RGB?\n(RGB Fusion stays installed.)", "GameBoost RGB", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
                     Settings.Set("rgbCloseFusion", 1);
+                else Settings.Set("rgbCloseFusion", 2); // asked once; your answer is kept
             }
             rgbState = 2; Ui(() => { RgbUpdateTop(); rgbTimer.Stop(); });
             RgbRun(() =>

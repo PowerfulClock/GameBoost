@@ -1,8 +1,8 @@
 {
-  "version": "15.6",
+  "version": "15.7",
   "date": "2026-12-06",
-  "notes": "Startup now loads one thing at a time: startup settings, GPU overclock, fan control, overlay, then RGB lighting. Each step waits for the previous one to finish and for the CPU to calm down, instead of everything starting at once.",
-  "size": 4199424,
-  "sha256": "49fc8ff811083be367bb959f448d06cfb6938255d07c63adb5abf9f338a6821c",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.6.exe"
+  "notes": "Fix: no more error spam while Gigabyte RGB Fusion runs in the background. You're asked once whether GameBoost should close it; while it's allowed to run, lighting hiccups go to the log with at most one reminder every 30 minutes. New 'Close RGB Fusion automatically' switch on the RGB page; repeated messages are never shown twice within 10 minutes.",
+  "size": 4201472,
+  "sha256": "55ac23a547b664d1d63d671739cfabe8cb778275de60df4c25416ff52699d443",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.7.exe"
 }
