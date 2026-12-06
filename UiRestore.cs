@@ -10,6 +10,7 @@ namespace GameBoost
 
         void RestoreSettings()
         {
+            CpuGuard.Log = s => Log(s); CpuGuard.Name("UI"); CpuGuard.Start();
             // RGB: restart the engine quietly and put the saved lighting back (after startup settles)
             Anim.Delay(6000, RgbAutoStart);
             // CPU & case fan curves: the fan chip driver can still be loading right after sign-in

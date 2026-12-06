@@ -54,6 +54,7 @@ namespace GameBoost
                 var q = rgbQ = new BlockingCollection<Action>();
                 rgbThread = new Thread(() =>
                 {
+                    CpuGuard.Name("RGB device writes");
                     foreach (var job in q.GetConsumingEnumerable())
                     {
                         rgbJobStart = DateTime.Now;
@@ -82,13 +83,14 @@ namespace GameBoost
             if (rgbFxThread != null) return;
             rgbFxThread = new Thread(() =>
             {
+                CpuGuard.Name("RGB patterns");
                 while (!IsDisposed)
                 {
                     var devs = rgbState == 3 && !rgbTempOn && rgbCli != null ? rgbDevs.Where(d => SoftFx.Is(d.Mode)).ToList() : null;
                     bool fading = rgbState == 3 && rgbCli != null && rgbCli.Fading;
                     if ((devs == null || devs.Count == 0) && !fading) { Thread.Sleep(rgbState == 3 ? 30 : 500); continue; }
                     if (devs == null) devs = new List<RgbDevice>();
-                    Thread.Sleep(fading ? 25 : 40);
+                    Thread.Sleep(fading ? 25 : CpuGuard.Throttle ? 200 : 40);
                     if (rgbFxBusy && (DateTime.Now - rgbJobStart).TotalSeconds > 4) RgbRun(() => { });
                     if (rgbFxBusy || (rgbQ != null && rgbQ.Count > 0)) continue; // your clicks always go first
                     rgbFxBusy = true;

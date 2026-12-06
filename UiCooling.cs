@@ -318,7 +318,7 @@ namespace GameBoost
         {
             if (fanBusy && (DateTime.Now - fanStarted).TotalSeconds > 15) fanBusy = false; // watchdog: a stuck check can't freeze fan control
             if (fanBusy || (fanMode == 0 && !MbActive && (lowPower || !deferredDone))) return; fanBusy = true; fanStarted = DateTime.Now;
-            new Thread(() => { try { FanWork(); } catch (Exception ex) { fanBusy = false; Log("Fan check error (recovered): " + ex.Message); } }) { IsBackground = true }.Start();
+            new Thread(() => { CpuGuard.Name("Fan control"); try { FanWork(); } catch (Exception ex) { fanBusy = false; Log("Fan check error (recovered): " + ex.Message); } }) { IsBackground = true }.Start();
         }
         DateTime fanStarted, lastGuardLog, lastKick, lastFanWrite; int kicks; int driverResets;
 
