@@ -176,6 +176,7 @@ namespace GameBoost
         public bool IsHw(RgbDevice d) { return hwMapped.Contains(d); }
         bool RamHardware(RgbDevice d, IRgbDriver r, int idx, RgbMode m)
         {
+            hwMapped.Remove(d); if (d != null) return false; // RAM runs the same software patterns as the fans (15.8's built-in effects looked different)
             if (!(r is EneDram) || !SoftFx.Is(m)) { hwMapped.Remove(d); return false; }
             uint c1 = m.Colors.Count > 0 ? m.Colors[0] : 0x0000FF, c2 = m.Colors.Count > 1 ? m.Colors[1] : 0;
             string hw; Func<int, uint> led;

@@ -123,7 +123,7 @@ namespace GameBoost
                         var sw = System.Diagnostics.Stopwatch.StartNew();
                         io.UpdateLeds(d, SoftFx.Frame(m, d.LedCount, t));
                         double ms = sw.Elapsed.TotalMilliseconds; avg = avg <= 0 ? ms : avg * 0.8 + ms * 0.2; fxCost[gk] = avg;
-                        fxNext[gk] = now.AddMilliseconds(Math.Min(500, Math.Max(0, avg * 6 * (d.Type == 1 ? 2 : 1) - 40)));
+                        fxNext[gk] = now.AddMilliseconds(d.Type == 1 ? Math.Min(150, Math.Max(60, avg * 2)) : Math.Min(200, Math.Max(0, avg * 3 - 40)));
                     } } finally { rgbFxBusy = false; } });
                 }
             }) { IsBackground = true, Name = "RGB patterns", Priority = ThreadPriority.BelowNormal };

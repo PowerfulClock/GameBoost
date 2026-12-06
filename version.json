@@ -1,8 +1,8 @@
 {
-  "version": "15.8",
+  "version": "15.9",
   "date": "2026-12-06",
-  "notes": "RGB RAM: patterns now run on the RAM sticks' own built-in effects (Rainbow Wave, Spectrum Cycle, Chase Fade, Breathing, Flashing...) with your colors and speed, so they're perfectly smooth, use no CPU, and both sticks get the same effect in one go.",
-  "size": 4226048,
-  "sha256": "b1fc57903dacef3c128a560d4dd734ce48670bb6c3cda9ca42fab2c0f19aefbf",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.8.exe"
+  "notes": "RGB RAM: back to the exact same patterns as the fans (undoes 15.8's built-in RAM effects, so Color Wave looks right again). RAM updates are much faster now: one bus lock per frame instead of per byte, and only lights that changed are rewritten, so RAM patterns run at up to ~16 fps on both sticks together.",
+  "size": 4226560,
+  "sha256": "b376cfe047574f60ebeb2b7424c5b757e6de9a7d4e393600214103da191e8231",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.9.exe"
 }

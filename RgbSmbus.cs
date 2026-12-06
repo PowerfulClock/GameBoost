@@ -30,29 +30,33 @@ namespace GameBoost
         }
         bool Lock() { try { if (mtx == null) mtx = new Mutex(false, "Global\\Access_SMBUS.HTP.Method"); return mtx.WaitOne(300); } catch (AbandonedMutexException) { return true; } catch { return true; } }
         void Unlock() { try { mtx.ReleaseMutex(); } catch { } }
+        // Many transfers in a row (a whole RAM frame): take the bus lock and select the port once instead of per byte
+        int batch;
+        public void Begin() { if (batch++ == 0) { if (!Lock()) { batch = 0; return; } if (Kind == "PIIX4") { long[] o = new long[1]; uint r; io.ExecuteHr("ioctl_piix4_port_sel", new long[] { 0 }, 1, o, 1, out r); } } }
+        public void End() { if (batch > 0 && --batch == 0) Unlock(); }
         bool X(long[] args)
         {
-            if (!Lock()) return false;
+            bool own = batch == 0; if (own && !Lock()) return false;
             try
             {
-                if (Kind == "PIIX4") { long[] o = new long[1]; uint r; io.ExecuteHr("ioctl_piix4_port_sel", new long[] { 0 }, 1, o, 1, out r); }
+                if (own && Kind == "PIIX4") { long[] o = new long[1]; uint r; io.ExecuteHr("ioctl_piix4_port_sel", new long[] { 0 }, 1, o, 1, out r); }
                 long[] outB = new long[1]; uint rs;
                 return io.ExecuteHr("ioctl_smbus_xfer", args, (uint)args.Length, outB, 1, out rs) == 0;
             }
-            finally { Unlock(); }
+            finally { if (own) Unlock(); }
         }
         public bool Quick(byte addr) { return X(new long[] { addr, WRITE, 0, QUICK }); }
         long[] last = new long[1];
         bool XR(long[] args, out long v)
         {
-            v = -1; if (!Lock()) return false;
+            v = -1; bool own = batch == 0; if (own && !Lock()) return false;
             try
             {
-                if (Kind == "PIIX4") { long[] o = new long[1]; uint r; io.ExecuteHr("ioctl_piix4_port_sel", new long[] { 0 }, 1, o, 1, out r); }
+                if (own && Kind == "PIIX4") { long[] o = new long[1]; uint r; io.ExecuteHr("ioctl_piix4_port_sel", new long[] { 0 }, 1, o, 1, out r); }
                 long[] outB = new long[1]; uint rs;
                 bool ok = io.ExecuteHr("ioctl_smbus_xfer", args, (uint)args.Length, outB, 1, out rs) == 0; v = outB[0]; return ok;
             }
-            finally { Unlock(); }
+            finally { if (own) Unlock(); }
         }
         public int ReadByte(byte addr) { long v; return XR(new long[] { addr, 1, 0, 1 }, out v) ? (int)(v & 0xFF) : -1; }
         public int ReadByteData(byte addr, byte reg) { long v; return XR(new long[] { addr, 1, reg, 2 }, out v) ? (int)(v & 0xFF) : -1; }
@@ -268,15 +272,27 @@ namespace GameBoost
             Device = d;
         }
 
+        byte[] lastDirect;
         void Colors(int reg, uint[] cols)
         {
             var buf = new byte[leds * 3];
             for (int i = 0; i < leds; i++) { uint c = i < cols.Length ? cols[i] : 0; buf[i * 3] = (byte)(c & 0xFF); buf[i * 3 + 1] = (byte)((c >> 16) & 0xFF); buf[i * 3 + 2] = (byte)((c >> 8) & 0xFF); }
-            for (int off = 0; off < buf.Length; off += 3) WBlock(reg + off, buf, off, Math.Min(3, buf.Length - off));
+            bool direct = reg == directReg; var prev = direct ? lastDirect : null;
+            bus.Begin();
+            try
+            {
+                for (int off = 0; off < buf.Length; off += 3)
+                {
+                    if (prev != null && prev.Length == buf.Length && prev[off] == buf[off] && prev[off + 1] == buf[off + 1] && prev[off + 2] == buf[off + 2]) continue; // this LED didn't change
+                    WBlock(reg + off, buf, off, Math.Min(3, buf.Length - off));
+                }
+            }
+            finally { bus.End(); }
+            lastDirect = direct ? buf : null;
         }
         public void UpdateMode(int idx, RgbMode m, bool save)
         {
-            var d = Device; if (idx < 0 || idx >= d.Modes.Count) return; d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
+            var d = Device; if (idx < 0 || idx >= d.Modes.Count) return; d.Modes[idx] = m.Clone(); d.ActiveMode = idx; lastDirect = null;
             if (m.Value == 0xFFFF) { W(0x8020, 1); W(0x80A0, 1); Colors(directReg, d.Colors); }
             else
             {
