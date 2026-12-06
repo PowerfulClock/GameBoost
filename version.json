@@ -1,8 +1,8 @@
 {
-  "version": "15.5",
+  "version": "15.6",
   "date": "2026-12-06",
-  "notes": "GameBoost now watches its own CPU use: if it stays above 15% for 15 seconds, RGB patterns are slowed down automatically and the log names exactly which part of GameBoost was busy.",
-  "size": 4196352,
-  "sha256": "d21ab73794f603b623ce47eba7e5a21c1edb3de577e926fe5caa1ffcfdff1851",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.5.exe"
+  "notes": "Startup now loads one thing at a time: startup settings, GPU overclock, fan control, overlay, then RGB lighting. Each step waits for the previous one to finish and for the CPU to calm down, instead of everything starting at once.",
+  "size": 4199424,
+  "sha256": "49fc8ff811083be367bb959f448d06cfb6938255d07c63adb5abf9f338a6821c",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-15.6.exe"
 }
