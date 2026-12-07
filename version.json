@@ -1,8 +1,8 @@
 {
-  "version": "16.1",
+  "version": "16.2",
   "date": "2026-12-07",
-  "notes": "Fix: linked RAM sticks run every effect again (modes were being matched to the sticks by position instead of by name).",
-  "size": 4229632,
-  "sha256": "1e59d3fcbce224b31265729f92942d3b88800efc3bcacc00d94672a2147d988b",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.1.exe"
+  "notes": "RGB RAM: back to the 15.9 lighting engine that ran all effects, with the sticks linked inside it: the app shows one RAM item and every command (effect, color, every pattern frame) is repeated on the other stick.",
+  "size": 4231680,
+  "sha256": "6b83ad9b112ebbe7b15d89336f84e15fbf8de284db3975c7b6c25e4af980ec75",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.2.exe"
 }

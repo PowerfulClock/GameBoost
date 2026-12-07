@@ -55,7 +55,15 @@ namespace GameBoost
             {
                 try { if (Fusion2Smbus.Shared == null) Fusion2Smbus.Shared = Smbus.Open(); if (Fusion2Smbus.Shared != null) { var ram = EneDram.FindAll(Fusion2Smbus.Shared, log).OfType<EneDram>().ToList();
                     foreach (var kit in ram.GroupBy(x => x.Device.Name.Split(new[] { "  (stick" }, StringSplitOptions.None)[0] + "|" + x.Device.LedCount))
-                    { var l = kit.ToList(); if (l.Count > 1) { drivers.Add(new RamKit(l.Cast<IRgbDriver>().ToList())); log.AppendLine("• " + l.Count + " matching RAM sticks linked as one device"); } else drivers.AddRange(l); } } }
+                    {
+                        var l = kit.ToList(); drivers.AddRange(l);
+                        if (l.Count > 1)
+                        {
+                            mirrors[l[0].Device] = l.Skip(1).Select(x => x.Device).ToList();
+                            l[0].Device.Name = l[0].Device.Name.Split(new[] { "  (stick" }, StringSplitOptions.None)[0].Trim() + "  (" + l.Count + " sticks)";
+                            log.AppendLine("• " + l.Count + " matching RAM sticks linked: every change goes to all of them");
+                        }
+                    } } }
                 catch (Exception ex) { log.AppendLine("• Memory scan failed: " + ex.Message); }
             }
             LastLog = log.ToString();
@@ -73,7 +81,8 @@ namespace GameBoost
                     for (int k = 0; k < SoftFx.All.Length; k++) { if (d.Modes.Any(x => x.Name == SoftFx.All[k].Name)) continue; d.Modes.Insert(off++, SoftFx.Mode(k)); }
                 }
             }
-            return drivers.Select(d => d.Device).ToList();
+            var hidden = new HashSet<RgbDevice>(mirrors.Values.SelectMany(x => x));
+            return drivers.Select(d => d.Device).Where(d => !hidden.Contains(d)).ToList();
         }
         IRgbDriver Of(RgbDevice d) { var r = d.Id < drivers.Count ? drivers[(int)d.Id] : null; return r != null && stuck.Contains(r) ? null : r; }
         // A device whose write never returns (asleep wireless receiver, busy chip) must not hold up every other device:
@@ -208,7 +217,15 @@ namespace GameBoost
             d.Colors = cols; d.Modes[idx] = m.Clone(); d.ActiveMode = idx; hwMapped.Add(d); shown.Remove(d);
             return true;
         }
+        // Linked RAM sticks: the app shows one, and every command to it is repeated on the others with the same settings
+        readonly Dictionary<RgbDevice, List<RgbDevice>> mirrors = new Dictionary<RgbDevice, List<RgbDevice>>();
+        void Mirror(RgbDevice d, Action<RgbDevice> a) { List<RgbDevice> l; if (mirrors.TryGetValue(d, out l)) foreach (var s in l) { try { a(s); } catch { } } }
         public void UpdateMode(RgbDevice d, int idx, RgbMode m, bool save = false)
+        {
+            UpdateModeOne(d, idx, m, save);
+            Mirror(d, s => { int si = s.Modes.FindIndex(x => x.Name == m.Name); if (si < 0) return; s.Colors = d.Colors.Length == s.LedCount ? (uint[])d.Colors.Clone() : s.Colors; UpdateModeOne(s, si, m.Clone(), save); });
+        }
+        void UpdateModeOne(RgbDevice d, int idx, RgbMode m, bool save)
         {
             var r = Of(d); if (r == null) return;
             if (RamHardware(d, r, idx, m)) return;
@@ -225,6 +242,11 @@ namespace GameBoost
         }
         public void UpdateLeds(RgbDevice d, uint[] colors)
         {
+            UpdateLedsOne(d, colors);
+            Mirror(d, s => { if (s.LedCount == colors.Length) UpdateLedsOne(s, colors); });
+        }
+        void UpdateLedsOne(RgbDevice d, uint[] colors)
+{
             var r = Of(d); if (r == null) return;
             if (hwMapped.Contains(d) && SoftFx.Is(d.Mode)) return; // the stick's own chip is animating it
             Fade f; if (fades.TryGetValue(d, out f)) { if (f.Target != null && !SoftFx.Is(d.Mode)) f.Target = StaticLook(d, d.Mode, colors); return; } // the fade draws it
