@@ -55,7 +55,7 @@ namespace GameBoost
             {
                 try { if (Fusion2Smbus.Shared == null) Fusion2Smbus.Shared = Smbus.Open(); if (Fusion2Smbus.Shared != null) { var ram = EneDram.FindAll(Fusion2Smbus.Shared, log).OfType<EneDram>().ToList();
                     foreach (var kit in ram.GroupBy(x => x.Device.Name.Split(new[] { "  (stick" }, StringSplitOptions.None)[0] + "|" + x.Device.LedCount))
-                    { var l = kit.ToList(); if (l.Count > 1) { drivers.Add(new RamKit(l)); log.AppendLine("• " + l.Count + " matching RAM sticks linked as one device"); } else drivers.AddRange(l); } } }
+                    { var l = kit.ToList(); if (l.Count > 1) { drivers.Add(new RamKit(l.Cast<IRgbDriver>().ToList())); log.AppendLine("• " + l.Count + " matching RAM sticks linked as one device"); } else drivers.AddRange(l); } } }
                 catch (Exception ex) { log.AppendLine("• Memory scan failed: " + ex.Message); }
             }
             LastLog = log.ToString();

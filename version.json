@@ -1,8 +1,8 @@
 {
-  "version": "16.0",
+  "version": "16.1",
   "date": "2026-12-07",
-  "notes": "RGB RAM: matching RAM sticks are now one device ('G.Skill ... (2 sticks)'). Every setting, color and pattern frame goes to all sticks identically, so they can't differ any more.",
+  "notes": "Fix: linked RAM sticks run every effect again (modes were being matched to the sticks by position instead of by name).",
   "size": 4229632,
-  "sha256": "e34f96495da8fc2e57d80c0d21a522430852ed09c04d61e4501d1c19e2298356",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.0.exe"
+  "sha256": "1e59d3fcbce224b31265729f92942d3b88800efc3bcacc00d94672a2147d988b",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.1.exe"
 }

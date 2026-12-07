@@ -15,7 +15,7 @@ namespace GameBoost
         long stIdle, stTotal;
         double SystemCpu()
         {
-            long i, k, u; if (!GetSystemTimes(out i, out k, out u)) return 0;
+            long i, k, u; try { if (!GetSystemTimes(out i, out k, out u)) return 0; } catch { return 0; }
             long tot = k + u, di = i - stIdle, dt = tot - stTotal; stIdle = i; stTotal = tot;
             return dt > 0 ? Math.Max(0, Math.Min(100, 100.0 * (dt - di) / dt)) : 0;
         }

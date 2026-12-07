@@ -318,25 +318,32 @@ namespace GameBoost
     // so the sticks can never end up different.
     class RamKit : IRgbDriver
     {
-        readonly List<EneDram> sticks; public RgbDevice Device { get; private set; }
-        public RamKit(List<EneDram> s)
+        readonly List<IRgbDriver> sticks; public RgbDevice Device { get; private set; }
+        public RamKit(List<IRgbDriver> s)
         {
             sticks = s; var f = s[0].Device;
             Device = new RgbDevice { Type = 1, Name = f.Name.Split(new[] { "  (stick" }, StringSplitOptions.None)[0].Trim() + "  (" + s.Count + " sticks)", Vendor = f.Vendor, Desc = f.Desc + " ×" + s.Count, Location = string.Join(", ", s.Select(x => x.Device.Location)) };
             Device.Modes = f.Modes.Select(m => m.Clone()).ToList(); Device.Zones = f.Zones.ToList(); Device.LedCount = f.LedCount; Device.Colors = (uint[])f.Colors.Clone(); Device.ActiveMode = f.ActiveMode;
         }
-        public int Writes { get { return sticks.Sum(x => x.Writes); } }
-        public int Fails { get { return sticks.Sum(x => x.Fails); } }
-        public string Diagnostics { get { return string.Join(" | ", sticks.Select(x => x.Diagnostics)); } }
+        public int Writes { get { return sticks.OfType<EneDram>().Sum(x => x.Writes); } }
+        public int Fails { get { return sticks.OfType<EneDram>().Sum(x => x.Fails); } }
+        public string Diagnostics { get { return string.Join(" | ", sticks.OfType<EneDram>().Select(x => x.Diagnostics)); } }
+        // the kit's mode list has GameBoost's patterns added, so modes are matched to each stick by name, never by position
+        static int StickIdx(RgbDevice sd, RgbMode m) { int i = sd.Modes.FindIndex(x => x.Name == m.Name); return i >= 0 ? i : sd.Modes.FindIndex(x => x.Value == m.Value); }
+        static uint[] Fit(uint[] c, int n) { return c.Length == n ? (uint[])c.Clone() : Enumerable.Range(0, n).Select(i => c.Length > 0 ? c[Math.Min(i, c.Length - 1)] : 0u).ToArray(); }
         public void UpdateMode(int idx, RgbMode m, bool save)
         {
             Device.Modes[idx] = m.Clone(); Device.ActiveMode = idx;
-            foreach (var s in sticks) { var c = (uint[])Device.Colors.Clone(); if (c.Length != s.Device.LedCount) c = Enumerable.Range(0, s.Device.LedCount).Select(i => c.Length > 0 ? c[Math.Min(i, c.Length - 1)] : 0u).ToArray(); s.Device.Colors = c; s.UpdateMode(idx, m.Clone(), save); }
+            foreach (var s in sticks) { int si = StickIdx(s.Device, m); if (si < 0) continue; s.Device.Colors = Fit(Device.Colors, s.Device.LedCount); s.UpdateMode(si, m.Clone(), save); }
         }
         public void UpdateLeds(uint[] colors)
         {
             Device.Colors = (uint[])colors.Clone(); var m = Device.Mode;
-            foreach (var s in sticks) { s.Device.ActiveMode = Device.ActiveMode; if (m != null && Device.ActiveMode < s.Device.Modes.Count) s.Device.Modes[Device.ActiveMode] = m.Clone(); var c = colors.Length == s.Device.LedCount ? (uint[])colors.Clone() : Enumerable.Range(0, s.Device.LedCount).Select(i => colors.Length > 0 ? colors[Math.Min(i, colors.Length - 1)] : 0u).ToArray(); s.UpdateLeds(c); }
+            foreach (var s in sticks)
+            {
+                if (m != null) { int si = StickIdx(s.Device, m); if (si >= 0) { s.Device.Modes[si] = m.Clone(); s.Device.ActiveMode = si; } }
+                s.UpdateLeds(Fit(colors, s.Device.LedCount));
+            }
         }
         public void ResizeZone(int zone, int size) { }
         public void Close() { foreach (var s in sticks) s.Close(); }
