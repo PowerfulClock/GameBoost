@@ -53,7 +53,9 @@ namespace GameBoost
             // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
             if (CpuTemp.Installed)
             {
-                try { if (Fusion2Smbus.Shared == null) Fusion2Smbus.Shared = Smbus.Open(); if (Fusion2Smbus.Shared != null) drivers.AddRange(EneDram.FindAll(Fusion2Smbus.Shared, log)); }
+                try { if (Fusion2Smbus.Shared == null) Fusion2Smbus.Shared = Smbus.Open(); if (Fusion2Smbus.Shared != null) { var ram = EneDram.FindAll(Fusion2Smbus.Shared, log).OfType<EneDram>().ToList();
+                    foreach (var kit in ram.GroupBy(x => x.Device.Name.Split(new[] { "  (stick" }, StringSplitOptions.None)[0] + "|" + x.Device.LedCount))
+                    { var l = kit.ToList(); if (l.Count > 1) { drivers.Add(new RamKit(l)); log.AppendLine("• " + l.Count + " matching RAM sticks linked as one device"); } else drivers.AddRange(l); } } }
                 catch (Exception ex) { log.AppendLine("• Memory scan failed: " + ex.Message); }
             }
             LastLog = log.ToString();
@@ -87,6 +89,7 @@ namespace GameBoost
             if (r is FusionGroup) h = ((FusionGroup)r).Controller.HidDev; else if (r is Periph) h = ((Periph)r).HidDev;
             if (h != null) return h.Writes + "w/" + h.Fails + "f" + (h.Fails > 0 ? " err " + h.LastError : "");
             if (r is EneDram) return ((EneDram)r).Writes + "w/" + ((EneDram)r).Fails + "f";
+            if (r is RamKit) return ((RamKit)r).Writes + "w/" + ((RamKit)r).Fails + "f";
             if (r is ZotacV2Gpu) return ((ZotacV2Gpu)r).Writes + "w/" + ((ZotacV2Gpu)r).Fails + "f";
             return "";
         }
@@ -231,7 +234,7 @@ namespace GameBoost
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()

@@ -311,3 +311,34 @@ namespace GameBoost
         public void Close() { }
     }
 }
+
+namespace GameBoost
+{
+    // All matching RAM sticks as ONE device: every command goes to every stick with exactly the same settings and colors,
+    // so the sticks can never end up different.
+    class RamKit : IRgbDriver
+    {
+        readonly List<EneDram> sticks; public RgbDevice Device { get; private set; }
+        public RamKit(List<EneDram> s)
+        {
+            sticks = s; var f = s[0].Device;
+            Device = new RgbDevice { Type = 1, Name = f.Name.Split(new[] { "  (stick" }, StringSplitOptions.None)[0].Trim() + "  (" + s.Count + " sticks)", Vendor = f.Vendor, Desc = f.Desc + " ×" + s.Count, Location = string.Join(", ", s.Select(x => x.Device.Location)) };
+            Device.Modes = f.Modes.Select(m => m.Clone()).ToList(); Device.Zones = f.Zones.ToList(); Device.LedCount = f.LedCount; Device.Colors = (uint[])f.Colors.Clone(); Device.ActiveMode = f.ActiveMode;
+        }
+        public int Writes { get { return sticks.Sum(x => x.Writes); } }
+        public int Fails { get { return sticks.Sum(x => x.Fails); } }
+        public string Diagnostics { get { return string.Join(" | ", sticks.Select(x => x.Diagnostics)); } }
+        public void UpdateMode(int idx, RgbMode m, bool save)
+        {
+            Device.Modes[idx] = m.Clone(); Device.ActiveMode = idx;
+            foreach (var s in sticks) { var c = (uint[])Device.Colors.Clone(); if (c.Length != s.Device.LedCount) c = Enumerable.Range(0, s.Device.LedCount).Select(i => c.Length > 0 ? c[Math.Min(i, c.Length - 1)] : 0u).ToArray(); s.Device.Colors = c; s.UpdateMode(idx, m.Clone(), save); }
+        }
+        public void UpdateLeds(uint[] colors)
+        {
+            Device.Colors = (uint[])colors.Clone(); var m = Device.Mode;
+            foreach (var s in sticks) { s.Device.ActiveMode = Device.ActiveMode; if (m != null && Device.ActiveMode < s.Device.Modes.Count) s.Device.Modes[Device.ActiveMode] = m.Clone(); var c = colors.Length == s.Device.LedCount ? (uint[])colors.Clone() : Enumerable.Range(0, s.Device.LedCount).Select(i => colors.Length > 0 ? colors[Math.Min(i, colors.Length - 1)] : 0u).ToArray(); s.UpdateLeds(c); }
+        }
+        public void ResizeZone(int zone, int size) { }
+        public void Close() { foreach (var s in sticks) s.Close(); }
+    }
+}
