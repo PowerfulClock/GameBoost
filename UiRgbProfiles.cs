@@ -66,7 +66,10 @@ namespace GameBoost
                     {
                         try
                         {
-                            if (kv.ContainsKey(KeyOf(d))) RgbRestoreDevice(d, false); /* LED counts belong to the hardware, not the profile */
+                            string saved; kv.TryGetValue(KeyOf(d), out saved); string allFx = Settings.Get("rgbLastAll", "");
+                            // older saves could catch a running pattern mid-frame as "Custom": use the profile's pattern for those
+                            bool stale = saved != null && (saved.StartsWith("Custom") || saved.StartsWith("Direct")) && allFx.StartsWith("fx:") && d.Modes.Any(x => x.Name == allFx.Substring(3));
+                            if (saved != null && !stale) RgbRestoreDevice(d, false); /* LED counts belong to the hardware, not the profile */
                             else
                             {   // device not in this profile (e.g. saved before it was detected): give it the profile's All devices effect
                                 string all = Settings.Get("rgbLastAll", "static"); int br = rgbAllBright;

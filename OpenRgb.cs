@@ -35,6 +35,11 @@ namespace GameBoost
         public int LedCount; public uint[] Colors = new uint[0];
         public string Key { get { return (Name + "|" + Location).Replace("\r", "").Replace("\n", ""); } }
         public RgbMode Mode { get { return ActiveMode >= 0 && ActiveMode < Modes.Count ? Modes[ActiveMode] : null; } }
+        // While GameBoost drives a pattern / fade it briefly flips ActiveMode to the per-LED mode; Hold keeps what you chose,
+        // so saving / profiles / the UI never record that internal "Custom" state
+        public volatile int Hold = -1;
+        public RgbMode UserMode { get { int h = Hold; return h >= 0 && h < Modes.Count ? Modes[h] : Mode; } }
+        public int UserIdx { get { int h = Hold; return h >= 0 && h < Modes.Count ? h : ActiveMode; } }
         public int FindMode(params string[] names)
         {
             foreach (var n in names) for (int i = 0; i < Modes.Count; i++) if (Modes[i].Name.Equals(n, StringComparison.OrdinalIgnoreCase)) return i;

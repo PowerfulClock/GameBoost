@@ -216,12 +216,12 @@ namespace GameBoost
         // edits), so adjusting brightness / speed / color continues that effect instead of re-applying an older one.
         void SyncAllFromDevices()
         {
-            var ds = rgbDevs.Where(d => d.Mode != null && d.Modes.Any(SoftFx.Is)).ToList(); if (ds.Count == 0) return;
-            Func<RgbDevice, string> key = d => { var m = d.Mode; return SoftFx.Is(m) ? "fx:" + m.Name : m.Name == "Off" ? "off" : m.Name == "Breathing" ? "breathing" : m.Name == "Static" || m.Value == 0xFFFF || m.Name == "Direct" ? "static" : null; };
+            var ds = rgbDevs.Where(d => d.UserMode != null && d.Modes.Any(SoftFx.Is)).ToList(); if (ds.Count == 0) return;
+            Func<RgbDevice, string> key = d => { var m = d.UserMode; return SoftFx.Is(m) ? "fx:" + m.Name : m.Name == "Off" ? "off" : m.Name == "Breathing" ? "breathing" : m.Name == "Static" || m.Value == 0xFFFF || m.Name == "Direct" ? "static" : null; };
             // the effect most devices run (a device that couldn't take it, e.g. added after the profile was saved, doesn't block it)
             var top = ds.GroupBy(key).Where(g => g.Key != null).OrderByDescending(g => g.Count()).FirstOrDefault();
             if (top == null || top.Count() * 2 < ds.Count) return;
-            string k = top.Key; var m0 = top.First().Mode; ds = top.ToList();
+            string k = top.Key; var m0 = top.First().UserMode; ds = top.ToList();
             if (k != rgbLastAll) { rgbLastAll = k; Settings.Set("rgbLastAll", k); }
             if (k.StartsWith("fx:"))
             {

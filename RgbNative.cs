@@ -145,8 +145,8 @@ namespace GameBoost
             var target = SoftFx.Is(m) ? null : StaticLook(d, m, d.Colors);
             if (!wasDirect)
             {   // put the hardware in per-LED mode showing exactly what it shows now, so the switch itself is invisible
-                d.Colors = (uint[])from.Clone(); d.ActiveMode = di; var dm = d.Modes[di].Clone();
-                Guard(r, () => r.UpdateMode(di, dm, false));
+                d.Modes[idx] = m.Clone(); d.Colors = (uint[])from.Clone(); d.Hold = idx; d.ActiveMode = di; var dm = d.Modes[di].Clone();
+                try { Guard(r, () => r.UpdateMode(di, dm, false)); } finally { d.ActiveMode = idx; d.Hold = -1; }
             }
             d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
             fades[d] = new Fade { From = from, Target = target, Clock = System.Diagnostics.Stopwatch.StartNew(), Idx = idx, Mode = m.Clone(), Save = save };
@@ -163,7 +163,7 @@ namespace GameBoost
                 var frame = new uint[d.LedCount];
                 for (int i = 0; i < frame.Length; i++) frame[i] = Blend(i < f.From.Length ? f.From[i] : 0, i < to.Length ? to[i] : 0, e);
                 int keep = d.ActiveMode, di = DirectIdx(d); d.Colors = frame;
-                d.ActiveMode = di; try { var cs = frame; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; }
+                d.Hold = keep; d.ActiveMode = di; try { var cs = frame; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; d.Hold = -1; }
                 if (k >= 1)
                 {
                     fades.Remove(d); Remember(d, to);
@@ -234,8 +234,7 @@ namespace GameBoost
             if (SoftFx.Is(m))
             {   // switch the hardware to per-LED control; GameBoost animates the pattern
                 int di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return;
-                d.ActiveMode = di; var dm = d.Modes[di].Clone(); Guard(r, () => r.UpdateMode(di, dm, false));
-                d.Modes[idx] = m.Clone(); d.ActiveMode = idx; return;
+                d.Hold = idx; d.ActiveMode = di; var dm = d.Modes[di].Clone(); try { Guard(r, () => r.UpdateMode(di, dm, false)); } finally { d.Modes[idx] = m.Clone(); d.ActiveMode = idx; d.Hold = -1; } return;
             }
             var mc = m.Clone(); Guard(r, () => r.UpdateMode(idx, mc, save)); d.Modes[idx] = m.Clone(); d.ActiveMode = idx;
             if (Renderable(m) && d.LedCount > 0) Remember(d, StaticLook(d, m, d.Colors)); else shown.Remove(d);
@@ -251,7 +250,7 @@ namespace GameBoost
             if (hwMapped.Contains(d) && SoftFx.Is(d.Mode)) return; // the stick's own chip is animating it
             Fade f; if (fades.TryGetValue(d, out f)) { if (f.Target != null && !SoftFx.Is(d.Mode)) f.Target = StaticLook(d, d.Mode, colors); return; } // the fade draws it
             d.Colors = (uint[])colors.Clone(); Remember(d, d.Colors);
-            if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.ActiveMode = di; try { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; } }
+            if (SoftFx.Is(d.Mode)) { int keep = d.ActiveMode, di = d.Modes.FindIndex(x => x.Value == 0xFFFF); if (di < 0) return; d.Hold = keep; d.ActiveMode = di; try { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); } finally { d.ActiveMode = keep; d.Hold = -1; } }
             else { var cs = d.Colors; Guard(r, () => r.UpdateLeds(cs)); }
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }

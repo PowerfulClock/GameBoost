@@ -1,8 +1,8 @@
 {
-  "version": "16.3",
+  "version": "16.4",
   "date": "2026-12-08",
-  "notes": "Fix: RAM lighting is restored when GameBoost starts and when you load a profile. RAM settings are no longer tied to the sticks' bus address (which can change every boot), and devices missing from an older profile get that profile's effect.",
-  "size": 4232192,
-  "sha256": "24cb9209ffb9865db5931c1ec0b74cd057d86165b50c5cfe245b836dc803a7bf",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.3.exe"
+  "notes": "Fix: switching RGB profiles no longer leaves fans stuck on a paused 'Custom' frame. Saving could catch a running pattern mid-frame and store it as Custom; GameBoost now always saves the effect you chose, and older profiles with that problem get their pattern back when loaded.",
+  "size": 4233216,
+  "sha256": "40c7fbbfa8b82953f0aec91b11e162d62a25bdd80ebc002bb7daddca8eabc0a3",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.4.exe"
 }
