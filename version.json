@@ -1,8 +1,8 @@
 {
-  "version": "16.6",
-  "date": "2026-12-08",
-  "notes": "RGB: graphics cards (ZOTAC RTX 30/40, Gigabyte) now run all of GameBoost's lighting patterns too, driven color by color, instead of only their few built-in effects.",
-  "size": 4233216,
-  "sha256": "32a6623cb0f24d60ed1661691881cb6513b085d6805460031c33cde4f70d39ff",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.6.exe"
+  "version": "16.7",
+  "date": "2026-12-09",
+  "notes": "RGB: Lenovo Legion desktops (Legion Tower 5 / 7) are supported: CPU-fan and rear-fan lighting with Static, Breathing, Sparkle, Wave, Spectrum, Rainbow Wave, Random, Off and all of GameBoost's patterns.",
+  "size": 4236800,
+  "sha256": "b64eb101579fef0f5caf930a00e4648057e634767a5fd202d0d41022a099cdca",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.7.exe"
 }

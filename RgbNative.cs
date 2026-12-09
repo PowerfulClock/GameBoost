@@ -49,6 +49,7 @@ namespace GameBoost
                 else { Settings.Set("gpuI2cBusy", 0); lock (gl) log.Append(gl); if (found != null) drivers.AddRange(found); }
             }
             // Keyboards and mice (Corsair, SteelSeries)
+            try { drivers.AddRange(LenovoTower.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Lenovo lighting scan failed: " + ex.Message); }
             try { drivers.AddRange(Periph.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Keyboard / mouse scan failed: " + ex.Message); }
             // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
             if (CpuTemp.Installed)
@@ -75,7 +76,7 @@ namespace GameBoost
             for (int i = 0; i < drivers.Count; i++)
             {
                 var d = drivers[i].Device; d.Id = (uint)i;
-                if ((d.LedCount >= 4 || d.Type == 2 || d.Type == 5 || d.Type == 6) && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
+                if ((d.LedCount >= 4 || d.Type == 2 || d.Type == 5 || d.Type == 6 || d.Vendor == "Lenovo") && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
                 {
                     int off = d.Modes.FindIndex(x => x.Name == "Off"); if (off < 0) off = d.Modes.Count;
                     for (int k = 0; k < SoftFx.All.Length; k++) { if (d.Modes.Any(x => x.Name == SoftFx.All[k].Name)) continue; d.Modes.Insert(off++, SoftFx.Mode(k)); }
@@ -255,7 +256,7 @@ namespace GameBoost
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is LenovoTower ? ((LenovoTower)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()
