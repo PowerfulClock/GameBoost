@@ -62,7 +62,21 @@ namespace GameBoost
             if (rgbState == 3)
                 RgbRun(() =>
                 {
-                    foreach (var d in rgbDevs.ToList()) { try { RgbRestoreDevice(d, false); /* LED counts belong to the hardware, not the profile */ } catch { } }
+                    foreach (var d in rgbDevs.ToList())
+                    {
+                        try
+                        {
+                            if (kv.ContainsKey(KeyOf(d))) RgbRestoreDevice(d, false); /* LED counts belong to the hardware, not the profile */
+                            else
+                            {   // device not in this profile (e.g. saved before it was detected): give it the profile's All devices effect
+                                string all = Settings.Get("rgbLastAll", "static"); int br = rgbAllBright;
+                                if (all.StartsWith("fx:")) RgbFx(d, all.Substring(3), AllFxColor(all.Substring(3), 0), br, rgbAllSpeed);
+                                else if (all == "off") RgbOff(d); else if (all == "breathing") RgbEffect(d, rgbAllColor, br, "Breathing", "Breath", "Pulse"); else RgbSolid(d, rgbAllColor, br, true);
+                                Ui(() => RgbSaveDevice(d));
+                            }
+                        }
+                        catch { }
+                    }
                     if (rgbTempOn) RgbTempTick();
                     Ui(() => { RgbBuildDevices(); RgbRefreshEditor(); if (rgbModel != null) rgbModel.Invalidate(); });
                 });

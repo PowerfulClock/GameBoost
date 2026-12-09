@@ -1,8 +1,8 @@
 {
-  "version": "16.2",
-  "date": "2026-12-07",
-  "notes": "RGB RAM: back to the 15.9 lighting engine that ran all effects, with the sticks linked inside it: the app shows one RAM item and every command (effect, color, every pattern frame) is repeated on the other stick.",
-  "size": 4231680,
-  "sha256": "6b83ad9b112ebbe7b15d89336f84e15fbf8de284db3975c7b6c25e4af980ec75",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.2.exe"
+  "version": "16.3",
+  "date": "2026-12-08",
+  "notes": "Fix: RAM lighting is restored when GameBoost starts and when you load a profile. RAM settings are no longer tied to the sticks' bus address (which can change every boot), and devices missing from an older profile get that profile's effect.",
+  "size": 4232192,
+  "sha256": "24cb9209ffb9865db5931c1ec0b74cd057d86165b50c5cfe245b836dc803a7bf",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.3.exe"
 }

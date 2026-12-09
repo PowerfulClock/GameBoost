@@ -398,7 +398,9 @@ namespace GameBoost
         }
 
         // ---------------- saving / restoring each device ----------------
-        static string KeyOf(RgbDevice d) { uint h = 2166136261; foreach (char ch in d.Key) { h ^= ch; h *= 16777619; } return "rgbdev_" + h.ToString("X8"); }
+        // RAM sticks get new bus addresses (and can be found in a different order) on each boot, so their saved settings are
+        // keyed by name only; everything else by name + location
+        static string KeyOf(RgbDevice d) { string k = d.Type == 1 ? d.Name.Split(new[] { "  (" }, StringSplitOptions.None)[0].Trim() + "|ram" : d.Key; uint h = 2166136261; foreach (char ch in k) { h ^= ch; h *= 16777619; } return "rgbdev_" + h.ToString("X8"); }
         void RgbSaveDevice(RgbDevice d)
         {
             var m = d.Mode; if (m == null) return;
