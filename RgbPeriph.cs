@@ -182,53 +182,72 @@ namespace GameBoost
 
 namespace GameBoost
 {
-    // Lenovo Legion desktops (Legion Tower 5 / 7, T5 / T7): lighting chip on USB 17EF:C955 with two zones, CPU fan and rear fan
-    class LenovoTower : IRgbDriver
+    // Lenovo Legion desktops (Legion Tower 5 / 7, T5 / T7): lighting chip on USB 17EF:C955 with two zones. Shown as two
+    // devices, "CPU cooler" and "Rear fan", like the cooler / case fans on other PCs, each fully configurable.
+    class LenovoTower
     {
-        readonly Hid hid; public RgbDevice Device { get; private set; } readonly byte[] zoneIds = { 0x12, 0x11 }; string last;
+        readonly Hid hid; public int Writes { get { return hid.Writes; } } public int Fails { get { return hid.Fails; } } public int Err { get { return hid.LastError; } }
+        public bool UseOutput;
         public static List<IRgbDriver> FindAll(StringBuilder log)
         {
             var list = new List<IRgbDriver>();
             var hs = Hid.Enumerate((v, p) => v == 0x17EF && p == 0xC955);
-            var h = hs.FirstOrDefault(x => x.UsagePage == 0xFF89 && x.FeatureLen >= 64) ?? hs.FirstOrDefault(x => x.FeatureLen >= 64);
+            var h = hs.FirstOrDefault(x => x.UsagePage == 0xFF89 && x.FeatureLen >= 64) ?? hs.FirstOrDefault(x => x.FeatureLen >= 64) ?? hs.FirstOrDefault(x => x.OutputLen >= 64);
             foreach (var o in hs) if (o != h) o.Dispose();
-            if (h != null) { list.Add(new LenovoTower(h)); log.AppendLine("• Lenovo Legion lighting controller found (CPU fan + rear fan zones)"); }
+            if (h == null) { if (hs.Count > 0) log.AppendLine("• Lenovo lighting chip seen, but none of its interfaces takes lighting commands (" + string.Join("; ", hs.Select(x => "page " + x.UsagePage.ToString("X4") + " feature " + x.FeatureLen + " out " + x.OutputLen)) + ")"); return list; }
+            var t = new LenovoTower(h) { UseOutput = h.FeatureLen < 64 };
+            list.Add(new LenovoZone(t, 0x12, 3, "CPU cooler"));
+            list.Add(new LenovoZone(t, 0x11, 15, "Rear fan"));
+            log.AppendLine("• Lenovo Legion lighting found (page " + h.UsagePage.ToString("X4") + ", feature " + h.FeatureLen + " / output " + h.OutputLen + " bytes): CPU cooler + rear fan");
             return list;
         }
-        LenovoTower(Hid h)
+        LenovoTower(Hid h) { hid = h; }
+        public void Set(byte zone, int mode, int speed, int bright, uint c)
         {
-            hid = h; const uint SPEED = 1, BRIGHT = 16, PERLED = 32;
-            var d = new RgbDevice { Type = 0, Name = "Lenovo Legion lighting", Vendor = "Lenovo", Desc = "Lenovo Legion desktop RGB", Location = "USB 17EF:C955" };
+            byte r = (byte)(c & 0xFF), g = (byte)((c >> 8) & 0xFF), b = (byte)((c >> 16) & 0xFF);
+            int n = Math.Max(64, UseOutput ? hid.OutputLen : hid.FeatureLen);
+            var a = new byte[n]; a[0] = 0xCC; a[1] = zone; a[2] = (byte)mode; a[3] = (byte)speed; a[4] = (byte)bright; a[5] = r; a[6] = g; a[7] = b;
+            var s = new byte[n]; s[0] = 0xCC; s[1] = 0x28; s[2] = 0x06; s[33] = zone; s[34] = (byte)mode; s[35] = (byte)speed; s[36] = (byte)bright; s[37] = r; s[38] = g; s[39] = b;
+            foreach (var p in new[] { a, s })
+            {
+                bool ok = UseOutput ? hid.Write(p) : hid.SetFeature(p);
+                if (!ok && !UseOutput && hid.OutputLen >= 64) { UseOutput = true; hid.Write(p); } // some revisions only take output reports
+            }
+        }
+        public void Close() { hid.Dispose(); }
+    }
+    class LenovoZone : IRgbDriver
+    {
+        readonly LenovoTower t; readonly byte zone; string last; public RgbDevice Device { get; private set; }
+        public LenovoZone(LenovoTower tower, byte z, int type, string name)
+        {
+            t = tower; zone = z; const uint SPEED = 1, BRIGHT = 16, PERLED = 32;
+            var d = new RgbDevice { Type = type, Name = name, Vendor = "Lenovo", Desc = "Lenovo Legion " + name.ToLower(), Location = "USB 17EF:C955 zone " + z.ToString("X2") };
             Func<string, int, uint, RgbMode> M = (n, v, f) => new RgbMode { Name = n, Value = v, Flags = f, SpeedMin = 1, SpeedMax = 4, Speed = 2, BrMin = 1, BrMax = 4, Brightness = 4, ColorMode = (f & PERLED) != 0 ? 1u : 0u };
             d.Modes.Add(M("Static", 1, BRIGHT | PERLED));
             d.Modes.Add(M("Breathing", 3, SPEED | BRIGHT | PERLED));
             d.Modes.Add(M("Sparkle", 2, SPEED | BRIGHT | PERLED));
             d.Modes.Add(M("Wave", 4, SPEED | BRIGHT | PERLED));
-            d.Modes.Add(M("Spectrum (Specter)", 6, SPEED | BRIGHT));
-            d.Modes.Add(M("Rainbow Wave (built-in)", 9, SPEED | BRIGHT));
+            d.Modes.Add(M("Spectrum (built-in)", 6, SPEED | BRIGHT));
+            d.Modes.Add(M("Rainbow (built-in)", 9, SPEED | BRIGHT));
             d.Modes.Add(M("Random", 0x0A, SPEED | BRIGHT));
             d.Modes.Add(new RgbMode { Name = "Custom (each LED)", Value = 0xFFFF, Flags = PERLED, ColorMode = 1 });
             d.Modes.Add(new RgbMode { Name = "Off", Value = 0, Flags = 0 });
-            d.Zones.Add(new RgbZone { Name = "CPU fan", Min = 1, Max = 1, Count = 1 }); d.Zones.Add(new RgbZone { Name = "Rear fan", Min = 1, Max = 1, Count = 1 });
-            d.LedCount = 2; d.Colors = new[] { 0xFF0000u, 0xFF0000u }; d.ActiveMode = 0; Device = d;
-        }
-        void Set(byte zone, int mode, int speed, int bright, uint c)
-        {
-            byte r = (byte)(c & 0xFF), g = (byte)((c >> 8) & 0xFF), b = (byte)((c >> 16) & 0xFF);
-            var a = new byte[Math.Max(64, hid.FeatureLen)]; a[0] = 0xCC; a[1] = zone; a[2] = (byte)mode; a[3] = (byte)speed; a[4] = (byte)bright; a[5] = r; a[6] = g; a[7] = b; hid.SetFeature(a);
-            var s = new byte[Math.Max(64, hid.FeatureLen)]; s[0] = 0xCC; s[1] = 0x28; s[2] = 0x06; s[33] = zone; s[34] = (byte)mode; s[35] = (byte)speed; s[36] = (byte)bright; s[37] = r; s[38] = g; s[39] = b; hid.SetFeature(s);
+            d.Zones.Add(new RgbZone { Name = name, Min = 1, Max = 1, Count = 1 });
+            d.LedCount = 1; d.Colors = new[] { 0xFF0000u }; d.ActiveMode = 0; Device = d;
         }
         void Write()
         {
             var d = Device; var m = d.Mode ?? d.Modes[0];
             bool off = m.Value == 0, direct = m.Value == 0xFFFF; int mode = off || direct ? 1 : m.Value, bright = off ? 1 : direct ? 4 : (int)m.Brightness, spd = (int)Math.Max(1, m.Speed);
-            string key = mode + "/" + spd + "/" + bright + "/" + string.Join(",", d.Colors) + "/" + off; if (key == last) return; last = key;
-            for (int i = 0; i < 2; i++) Set(zoneIds[i], mode, spd, bright, off ? 0 : i < d.Colors.Length ? d.Colors[i] : 0);
+            uint c = off ? 0 : d.Colors.Length > 0 ? d.Colors[0] : 0;
+            string key = mode + "/" + spd + "/" + bright + "/" + c; if (key == last) return; last = key;
+            t.Set(zone, mode, spd, bright, c);
         }
         public void UpdateMode(int idx, RgbMode m, bool save) { var d = Device; if (idx < 0 || idx >= d.Modes.Count) return; d.Modes[idx] = m.Clone(); d.ActiveMode = idx; Write(); }
         public void UpdateLeds(uint[] colors) { Device.Colors = colors; Write(); }
         public void ResizeZone(int zone, int size) { }
-        public string Diagnostics { get { return "Lenovo Legion RGB · writes " + hid.Writes + ", failed " + hid.Fails; } }
-        public void Close() { hid.Dispose(); }
+        public string Diagnostics { get { return "Lenovo Legion RGB (" + (t.UseOutput ? "output" : "feature") + " reports) · writes " + t.Writes + ", failed " + t.Fails + (t.Fails > 0 ? " (error " + t.Err + ")" : ""); } }
+        public void Close() { if (zone == 0x12) t.Close(); }
     }
 }

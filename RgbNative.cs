@@ -99,6 +99,7 @@ namespace GameBoost
             if (r is FusionGroup) h = ((FusionGroup)r).Controller.HidDev; else if (r is Periph) h = ((Periph)r).HidDev;
             if (h != null) return h.Writes + "w/" + h.Fails + "f" + (h.Fails > 0 ? " err " + h.LastError : "");
             if (r is EneDram) return ((EneDram)r).Writes + "w/" + ((EneDram)r).Fails + "f";
+            if (r is LenovoZone) { var z = (LenovoZone)r; return z.Diagnostics.Split('·').Last().Trim(); }
             if (r is RamKit) return ((RamKit)r).Writes + "w/" + ((RamKit)r).Fails + "f";
             if (r is ZotacV2Gpu) return ((ZotacV2Gpu)r).Writes + "w/" + ((ZotacV2Gpu)r).Fails + "f";
             return "";
@@ -256,7 +257,7 @@ namespace GameBoost
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is LenovoTower ? ((LenovoTower)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is LenovoZone ? ((LenovoZone)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()

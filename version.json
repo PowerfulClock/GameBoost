@@ -1,8 +1,8 @@
 {
-  "version": "16.7",
+  "version": "16.8",
   "date": "2026-12-09",
-  "notes": "RGB: Lenovo Legion desktops (Legion Tower 5 / 7) are supported: CPU-fan and rear-fan lighting with Static, Breathing, Sparkle, Wave, Spectrum, Rainbow Wave, Random, Off and all of GameBoost's patterns.",
-  "size": 4236800,
-  "sha256": "b64eb101579fef0f5caf930a00e4648057e634767a5fd202d0d41022a099cdca",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.7.exe"
+  "notes": "RGB Lenovo Legion: the lighting now shows as two devices, CPU cooler and Rear fan, each with its own effect, color, speed and brightness and every GameBoost pattern. Falls back to a second way of sending commands if the first is refused, and the log shows exactly how the chip responded.",
+  "size": 4237824,
+  "sha256": "d088cfe8e8506193fed58c9da7598a79b3b4f016372fa8a422e24d2209c83e29",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.8.exe"
 }
