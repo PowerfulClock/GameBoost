@@ -199,6 +199,25 @@ namespace GameBoost
                 var f = EdFlow(14);
                 var b = new ModernButton(rgbState == 4 ? "Try again" : "Scan and control my RGB", 240, true, "") { Margin = new Padding(0, 0, 8, 0) };
                 b.Click += (o, e) => RgbSetup(false); f.Controls.Add(b);
+                if (rgbState == 4 || rgbFound.Any(x => !x.Native))
+                {
+                    var rep = new ModernButton("Create RGB report", 190, false, "") { Margin = new Padding(0) };
+                    rep.Click += (o, e) =>
+                    {
+                        rep.Enabled = false;
+                        System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                        {
+                            string p = null, err = null; try { p = RgbReport.Save(); } catch (Exception ex) { err = ex.Message; }
+                            Ui(() =>
+                            {
+                                rep.Enabled = true;
+                                if (p != null) { try { Clipboard.SetText(System.IO.File.ReadAllText(p)); } catch { } Notify("RGB report saved to your Desktop (\"GameBoost RGB report.txt\") and copied. Send it so support for your lighting can be added.", Theme.Accent); try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + p + "\""); } catch { } }
+                                else Notify("Couldn't create the report: " + err, Theme.Warn);
+                            });
+                        });
+                    };
+                    f.Controls.Add(rep);
+                }
             }
             EdCaps("FOUND ON THIS PC", 22);
             if (rgbFound.Count == 0) EdText(rgbScanned ? "Nothing recognised by name yet. RAM and motherboard lighting only show up in the full scan." : "Scanning...", Theme.Dim);

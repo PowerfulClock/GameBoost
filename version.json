@@ -1,8 +1,8 @@
 {
-  "version": "16.9",
+  "version": "17.0",
   "date": "2026-12-09",
-  "notes": "RGB: Windows Dynamic Lighting (HID LampArray) support. Newer RGB hardware that follows Microsoft's lighting standard, including 2024+ Lenovo Legion / LOQ lighting, is found automatically and gets every effect and pattern. The device's own report layout is read from it, so no model-specific setup is needed.",
-  "size": 4247040,
-  "sha256": "228c8f72dced22a974a39e2b4f0a08bd387f25e3100e18f2ebbe3e80b997fa0d",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.9.exe"
+  "notes": "RGB: new 'Create RGB report' button when lighting isn't supported. It saves a text file to the Desktop listing every USB / HID lighting interface, Windows lighting interfaces, the PC and board model, GPU and RAM, so support for that hardware can be added.",
+  "size": 4253184,
+  "sha256": "5a72c44ac109290309176c2df83e01cb391a8730f1217937d35fb77c43306423",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-17.0.exe"
 }
