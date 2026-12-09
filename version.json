@@ -1,8 +1,8 @@
 {
-  "version": "16.8",
+  "version": "16.9",
   "date": "2026-12-09",
-  "notes": "RGB Lenovo Legion: the lighting now shows as two devices, CPU cooler and Rear fan, each with its own effect, color, speed and brightness and every GameBoost pattern. Falls back to a second way of sending commands if the first is refused, and the log shows exactly how the chip responded.",
-  "size": 4237824,
-  "sha256": "d088cfe8e8506193fed58c9da7598a79b3b4f016372fa8a422e24d2209c83e29",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.8.exe"
+  "notes": "RGB: Windows Dynamic Lighting (HID LampArray) support. Newer RGB hardware that follows Microsoft's lighting standard, including 2024+ Lenovo Legion / LOQ lighting, is found automatically and gets every effect and pattern. The device's own report layout is read from it, so no model-specific setup is needed.",
+  "size": 4247040,
+  "sha256": "228c8f72dced22a974a39e2b4f0a08bd387f25e3100e18f2ebbe3e80b997fa0d",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.9.exe"
 }

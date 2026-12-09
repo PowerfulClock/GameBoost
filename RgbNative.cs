@@ -49,7 +49,10 @@ namespace GameBoost
                 else { Settings.Set("gpuI2cBusy", 0); lock (gl) log.Append(gl); if (found != null) drivers.AddRange(found); }
             }
             // Keyboards and mice (Corsair, SteelSeries)
-            try { drivers.AddRange(LenovoTower.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Lenovo lighting scan failed: " + ex.Message); }
+            int lamps0 = drivers.Count;
+            try { drivers.AddRange(LampArray.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Dynamic Lighting scan failed: " + ex.Message); }
+            bool lenovoLamp = drivers.Skip(lamps0).Any(x => x.Device.Vendor == "Lenovo");
+            if (!lenovoLamp) { try { drivers.AddRange(LenovoTower.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Lenovo lighting scan failed: " + ex.Message); } }
             try { drivers.AddRange(Periph.FindAll(log)); } catch (Exception ex) { log.AppendLine("• Keyboard / mouse scan failed: " + ex.Message); }
             // RGB memory (ENE controllers: G.Skill Trident Z / Neo / Royal and others) on the same SMBus
             if (CpuTemp.Installed)
@@ -257,7 +260,7 @@ namespace GameBoost
         }
         public void ResizeZone(RgbDevice d, int zone, int size) { var r = Of(d); if (r != null) r.ResizeZone(zone, size); }
         public void SetCustomMode(RgbDevice d) { }
-        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is LenovoZone ? ((LenovoZone)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
+        public string Diag(RgbDevice d) { var r = Of(d); return r is FusionGroup ? ((FusionGroup)r).Controller.Diagnostics : r is Fusion2Smbus ? ((Fusion2Smbus)r).Diagnostics : r is RamKit ? ((RamKit)r).Diagnostics : r is EneDram ? ((EneDram)r).Diagnostics : r is NvIllum ? ((NvIllum)r).Diagnostics : r is Periph ? ((Periph)r).Diagnostics : r is GbFusion2Gpu ? ((GbFusion2Gpu)r).Diagnostics : r is GbFusionGpu ? ((GbFusionGpu)r).Diagnostics : r is LenovoZone ? ((LenovoZone)r).Diagnostics : r is LampArray ? ((LampArray)r).Diagnostics : r is ZotacV2Gpu ? ((ZotacV2Gpu)r).Diagnostics : ""; }
         // Returns a problem description if any lighting command was refused since the last check
         int smbSeen;
         public string TakeProblem()
@@ -290,7 +293,7 @@ namespace GameBoost
         [DllImport("setupapi.dll")] static extern bool SetupDiDestroyDeviceInfoList(IntPtr h);
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern SafeFileHandle CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr t);
 
-        public string Path; public ushort Vid, Pid, UsagePage, Usage; public int FeatureLen, OutputLen, Interface = -1; SafeFileHandle h; readonly object lk = new object();
+        public string Path; public ushort Vid, Pid, UsagePage, Usage; public int FeatureLen, OutputLen, Interface = -1; SafeFileHandle h; readonly object lk = new object(); public SafeFileHandle Handle { get { return h; } } public object Sync { get { return lk; } }
         public int Writes, Fails, LastError;
 
         public static List<Hid> Enumerate(Func<ushort, ushort, bool> wanted)
