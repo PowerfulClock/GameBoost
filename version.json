@@ -1,8 +1,8 @@
 {
-  "version": "16.4",
+  "version": "16.5",
   "date": "2026-12-08",
-  "notes": "Fix: switching RGB profiles no longer leaves fans stuck on a paused 'Custom' frame. Saving could catch a running pattern mid-frame and store it as Custom; GameBoost now always saves the effect you chose, and older profiles with that problem get their pattern back when loaded.",
+  "notes": "Fix: picking a new effect on All devices while a profile is loaded no longer snaps back to the profile's effect.",
   "size": 4233216,
-  "sha256": "40c7fbbfa8b82953f0aec91b11e162d62a25bdd80ebc002bb7daddca8eabc0a3",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.4.exe"
+  "sha256": "3a414c15ecfbbe1f26afff3267ca49ec494f0c0441d23b89725810f503c421e6",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.5.exe"
 }

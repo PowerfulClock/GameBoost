@@ -155,7 +155,7 @@ namespace GameBoost
                     Settings.Set("rgbCloseFusion", 1);
                 else Settings.Set("rgbCloseFusion", 2); // asked once; your answer is kept
             }
-            rgbState = 2; Ui(() => { RgbUpdateTop(); rgbTimer.Stop(); });
+            rgbState = 2; rgbAllResync = true; Ui(() => { RgbUpdateTop(); rgbTimer.Stop(); });
             RgbRun(() =>
             {
                 if (rgbCli != null) { rgbCli.Dispose(); rgbCli = null; }

@@ -58,7 +58,7 @@ namespace GameBoost
             rgbAllColor = Rgb.FromHex(Settings.Get("rgbAllColor", "0050FF")); rgbAllBright = Math.Max(5, Math.Min(100, Settings.GetInt("rgbAllBright", 100)));
             rgbTempOn = Settings.GetInt("rgbTemp", 0) == 1; rgbTempSrc = Settings.GetInt("rgbTempSrc", 0) == 1 ? 1 : 0; rgbLastAll = Settings.Get("rgbLastAll", "static");
             rgbTempLast = 0xFFFFFFFF; rgbTempReady.Clear(); rgbAllSpeed = Math.Max(0, Math.Min(100, Settings.GetInt("rgbAllSpeed", 50)));
-            Settings.Set("rgbprofActive", i);
+            Settings.Set("rgbprofActive", i); rgbAllResync = true;
             if (rgbState == 3)
                 RgbRun(() =>
                 {

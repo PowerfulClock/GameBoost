@@ -214,6 +214,7 @@ namespace GameBoost
         // ---- "All devices" ----
         // "All devices" always shows what the devices are really running (after a profile load, a restart or single-device
         // edits), so adjusting brightness / speed / color continues that effect instead of re-applying an older one.
+        bool rgbAllResync = true;
         void SyncAllFromDevices()
         {
             var ds = rgbDevs.Where(d => d.UserMode != null && d.Modes.Any(SoftFx.Is)).ToList(); if (ds.Count == 0) return;
@@ -260,7 +261,9 @@ namespace GameBoost
         }
         void AllEditor()
         {
-            if (rgbState == 3) try { SyncAllFromDevices(); } catch { }
+            // re-read the devices only when they may have changed behind this panel (startup, profile load, single-device edits);
+            // never right after you pick something here, when the devices haven't caught up yet
+            if (rgbState == 3 && rgbAllResync) { rgbAllResync = false; try { SyncAllFromDevices(); } catch { } }
             if (rgbState == 3) { EdText("All devices", Theme.Fg, 15f, true, 0); EdText("Changes every device at once. Pick one at the top (or click it on the PC) to fine-tune it.", Theme.Dim, 9.5f, false, 4); ProfilesSection(); MouseSection(); FusionSection(); }
             EdCaps("EFFECT", 18);
             var fx = EdFlow();
@@ -500,6 +503,7 @@ namespace GameBoost
 
         void DevPush(RgbDevice d, RgbMode m, bool rebuild)
         {
+            rgbAllResync = true;
             int idx = d.ActiveMode; var mm = m.Clone(); uint[] leds = (uint[])d.Colors.Clone();
             d.Modes[idx] = mm.Clone(); rgbModel.Invalidate();
             // RAM sticks are one kit: a change to one stick goes to its matching sticks too, so they never drift apart
