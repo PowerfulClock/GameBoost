@@ -75,7 +75,7 @@ namespace GameBoost
             for (int i = 0; i < drivers.Count; i++)
             {
                 var d = drivers[i].Device; d.Id = (uint)i;
-                if ((d.LedCount >= 4 || d.Type == 5 || d.Type == 6) && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
+                if ((d.LedCount >= 4 || d.Type == 2 || d.Type == 5 || d.Type == 6) && d.Modes.Any(x => x.Value == 0xFFFF) && !d.Modes.Any(SoftFx.Is))
                 {
                     int off = d.Modes.FindIndex(x => x.Name == "Off"); if (off < 0) off = d.Modes.Count;
                     for (int k = 0; k < SoftFx.All.Length; k++) { if (d.Modes.Any(x => x.Name == SoftFx.All[k].Name)) continue; d.Modes.Insert(off++, SoftFx.Mode(k)); }

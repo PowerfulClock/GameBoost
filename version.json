@@ -1,8 +1,8 @@
 {
-  "version": "16.5",
+  "version": "16.6",
   "date": "2026-12-08",
-  "notes": "Fix: picking a new effect on All devices while a profile is loaded no longer snaps back to the profile's effect.",
+  "notes": "RGB: graphics cards (ZOTAC RTX 30/40, Gigabyte) now run all of GameBoost's lighting patterns too, driven color by color, instead of only their few built-in effects.",
   "size": 4233216,
-  "sha256": "3a414c15ecfbbe1f26afff3267ca49ec494f0c0441d23b89725810f503c421e6",
-  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.5.exe"
+  "sha256": "32a6623cb0f24d60ed1661691881cb6513b085d6805460031c33cde4f70d39ff",
+  "url": "https://raw.githubusercontent.com/PowerfulClock/GameBoost/main/releases/GameBoost-16.6.exe"
 }

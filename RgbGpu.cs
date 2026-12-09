@@ -98,7 +98,7 @@ namespace GameBoost
     // Gigabyte RGB Fusion 2 graphics cards (RTX 20 / 30 / 40 GAMING OC, EAGLE, VISION, AORUS ...)
     class GbFusion2Gpu : IRgbDriver
     {
-        readonly NvGpuI2c bus; readonly byte addr; public RgbDevice Device { get; private set; } public int Writes, Fails;
+        readonly NvGpuI2c bus; readonly byte addr; public RgbDevice Device { get; private set; } public int Writes, Fails; string lastDirect;
         readonly uint[] zoneColor = new uint[5];
         public static bool Test(NvGpuI2c b, byte a)
         {
@@ -119,6 +119,7 @@ namespace GameBoost
             d.Modes.Add(M("Gradient", 5, SPEED | BRIGHT | PERLED));
             d.Modes.Add(M("Wave", 7, SPEED | BRIGHT | PERLED));
             var shift = M("Color Shift", 6, SPEED | BRIGHT | MODECOL); shift.ColMin = 1; shift.ColMax = 8; shift.ColorMode = 2; shift.Colors = new List<uint> { 0x0000FF, 0x00FF00, 0xFF0000 }; d.Modes.Add(shift);
+            d.Modes.Add(new RgbMode { Name = "Custom (each LED)", Value = 0xFFFF, Flags = PERLED, ColorMode = 1 });
             d.Modes.Add(new RgbMode { Name = "Off", Value = 0, Flags = 0 });
             for (int z = 0; z < 5; z++) d.Zones.Add(new RgbZone { Name = "GPU zone " + (z + 1), Min = 1, Max = 1, Count = 1 });
             d.LedCount = 5; d.Colors = Enumerable.Repeat(0x0000FFu, 5).ToArray(); d.ActiveMode = 0; Device = d;
@@ -127,7 +128,8 @@ namespace GameBoost
         void Write()
         {
             var d = Device; var m = d.Mode ?? d.Modes[0];
-            bool off = m.Value == 0; int mode = off ? 1 : m.Value; byte bri = (byte)(off ? 0 : m.Brightness), spd = (byte)m.Speed;
+            bool off = m.Value == 0; bool direct = m.Value == 0xFFFF; int mode = off || direct ? 1 : m.Value; byte bri = (byte)(off ? 0 : direct ? 0x63 : m.Brightness), spd = (byte)m.Speed;
+            if (direct) { var key = string.Join(",", d.Colors); if (key == lastDirect) return; lastDirect = key; } else lastDirect = null;
             if (mode == 2) bri = 0x63;
             for (int z = 0; z < 5; z++)
             {
@@ -231,7 +233,7 @@ namespace GameBoost
             { "N653E-1013", new[] { 2, 0 } }, { "N653A-1013", new[] { 1, 0 } }, { "N612E-1011", new[] { 2, 0 } }, { "N612A-1012", new[] { 2, 0 } },
             { "N617E-1011", new[] { 3, 0 } }, { "N618E-1013", new[] { 4, 1 } }, { "N618A-1015", new[] { 4, 1 } }, { "N696E-1040", new[] { 1, 0 } },
             { "N675E-1019", new[] { 1, 1 } }, { "N675E-1062", new[] { 1, 1 } }, { "N675A-1019", new[] { 5, 1 } }, { "N675A-1062", new[] { 5, 1 } } };
-        readonly NvGpuI2c bus; readonly byte addr; readonly int syncZone; public string Version; public RgbDevice Device { get; private set; } public int Writes, Fails;
+        readonly NvGpuI2c bus; readonly byte addr; readonly int syncZone; uint lastDirect = 0xFFFFFFFF; public string Version; public RgbDevice Device { get; private set; } public int Writes, Fails;
 
         public static string ReadVersion(NvGpuI2c b, byte a)
         {
@@ -265,6 +267,7 @@ namespace GameBoost
             d.Modes.Add(M("Marquee", 0x09, SPEED | BRIGHT | DIR, 1));
             d.Modes.Add(M("Drip", 0x0A, SPEED | BRIGHT | DIR, 1));
             d.Modes.Add(M("Duet (two colors)", 0x17, SPEED | BRIGHT | DIR, 2));
+            d.Modes.Add(new RgbMode { Name = "Custom (each LED)", Value = 0xFFFF, Flags = 32, ColorMode = 1 }); // lets GameBoost's patterns drive the card
             d.Modes.Add(new RgbMode { Name = "Off", Value = -1, Flags = 0 });
             d.Zones.Add(new RgbZone { Name = "Graphics card", Min = 1, Max = 1, Count = 1 });
             d.LedCount = 1; d.Colors = new[] { 0x0000FFu }; d.ActiveMode = 0; Device = d;
@@ -278,7 +281,14 @@ namespace GameBoost
         void Write()
         {
             var d = Device; var m = d.Mode ?? d.Modes[0];
-            if (m.Value < 0) { Send(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); return; }
+            if (m.Value < 0) { Send(false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); lastDirect = 0xFFFFFFFF; return; }
+            if (m.Value == 0xFFFF)
+            {   // pattern frames: one static color for the card, only sent when it changes (keeps the I2C bus quiet)
+                uint c = d.Colors.Length > 0 ? d.Colors[0] : 0; if (c == lastDirect) return;
+                if (lastDirect == 0xFFFFFFFF) Send(true, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+                lastDirect = c; Send(true, syncZone, 0, 1, 0, c, 0, 0, 100, 0, 0, 0); return;
+            }
+            lastDirect = 0xFFFFFFFF;
             uint c1 = m.Colors.Count > 0 ? m.Colors[0] : d.Colors.Length > 0 ? d.Colors[0] : 0xFF, c2 = m.Colors.Count > 1 ? m.Colors[1] : 0;
             bool circ = m.Value == 0x08 || m.Value == 0x09 || m.Value == 0x0A || m.Value == 0x17;
             int circuit = circ ? (m.Name.Contains("circuit") ? 0 : 1) : 0, preset = m.Value == 0x17 ? 4 : 0;
